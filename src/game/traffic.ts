@@ -11,9 +11,9 @@ export class TrafficLights {
   g: Game; root: any; poles: any; heads: any; bulbs: any; dummy: any; color: any; redAt = -10;
   constructor(g: Game) {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.color = new T.Color();
-    this.poles = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#4c5d53'), 32);
-    this.heads = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#3b4943'), 32);
-    this.bulbs = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#ffffff', { emissive: '#7b7459', emissiveIntensity: .28 }), 96);
+    this.poles = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#4c5d53', { pbr: 'metal' }), 32);
+    this.heads = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#3b4943', { pbr: 'metal' }), 32);
+    this.bulbs = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#ffffff', { pbr: 'emissive', emissive: '#7b7459', emissiveIntensity: .28 }), 96);
     for (const m of [this.poles, this.heads, this.bulbs]) { m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; this.root.add(m); }
   }
   state(x: number, z: number, direction: number) {
@@ -53,7 +53,7 @@ export class Traffic {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.rng = seeded(hash(g.city.name + 'traffic'));
     const count = g.city.tier === 'metro' ? 40 : g.city.tier === 'big' ? 20 : 8;
     for (const kind of ['car', 'auto', 'bike', 'bus'] as VehicleKind[]) {
-      const mesh = new T.InstancedMesh(trafficGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true }), count);
+      const mesh = new T.InstancedMesh(trafficGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true, pbr: 'paint' }), count);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); this.meshes.set(kind, mesh);
     }
     for (let i = 0; i < count; i++) {

@@ -7,10 +7,10 @@ export type ModelPart = {
   w: number; h: number; d: number; rx?: number; ry?: number; rz?: number;
 };
 
-type VehicleParts = { body: ModelPart[]; wheels: ModelPart[] };
+type VehicleParts = { body: ModelPart[]; wheels: ModelPart[]; rims: ModelPart[]; glass: ModelPart[] };
 
-function meshFromParts(kit: Kit, parent: any, parts: ModelPart[], name: string) {
-  const mesh = new kit.T.Mesh(mergedGeometry(kit, parts), kit.mc('#ffffff', { vertexColors: true }));
+function meshFromParts(kit: Kit, parent: any, parts: ModelPart[], name: string, pbr = 'character') {
+  const mesh = new kit.T.Mesh(mergedGeometry(kit, parts), kit.mc('#ffffff', { vertexColors: true, pbr }));
   mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 
@@ -73,7 +73,7 @@ export function makePlayer(kit: Kit) {
     { type: 'cylinder', color: '#292f30', x: 0, y: .04, z: .34, w: .045, h: .2, d: .045, rx: Math.PI / 2 },
     { type: 'rounded', color: '#292f30', x: 0, y: -.1, z: 0, w: .1, h: .2, d: .13 },
     { type: 'box', color: '#8b8b7c', x: 0, y: -.02, z: -.02, w: .12, h: .035, d: .08 },
-  ], 'procedural-pistol');
+  ], 'procedural-pistol', 'metal');
 
   const rifle = new T.Group(); rifle.position.copy(gun.position); body.add(rifle);
   meshFromParts(kit, rifle, [
@@ -83,7 +83,7 @@ export function makePlayer(kit: Kit) {
     { type: 'box', color: '#242b29', x: 0, y: -.16, z: .18, w: .09, h: .25, d: .13 },
     { type: 'box', color: '#242b29', x: 0, y: .14, z: .22, w: .07, h: .08, d: .28 },
     { type: 'box', color: '#a68b5c', x: 0, y: -.02, z: -.02, w: .14, h: .04, d: .18 },
-  ], 'procedural-rifle');
+  ], 'procedural-rifle', 'metal');
   gun.visible = false; rifle.visible = false;
 
   return { root, body, arm: rightArm, leftArm, leftLeg, rightLeg, gun, rifle };
@@ -91,31 +91,33 @@ export function makePlayer(kit: Kit) {
 
 // Combine primitive parts once so a detailed vehicle remains one draw call.
 export function mergedGeometry(kit: Kit, parts: ModelPart[]) {
-  const T = kit.T, positions: number[] = [], normals: number[] = [], colors: number[] = [], dummy = new T.Object3D(), color = new T.Color();
+  const T = kit.T, positions: number[] = [], normals: number[] = [], colors: number[] = [], uvs: number[] = [], dummy = new T.Object3D(), color = new T.Color();
   for (const p of parts) {
     dummy.position.set(p.x, p.y, p.z); dummy.scale.set(p.w, p.h, p.d);
     dummy.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0); dummy.updateMatrix();
     const source = kit.geo(p.type || 'box').clone();
     const geo = source.index ? source.toNonIndexed() : source;
     geo.applyMatrix4(dummy.matrix);
-    const ps = geo.attributes.position.array, ns = geo.attributes.normal.array;
+    const ps = geo.attributes.position.array, ns = geo.attributes.normal.array, uv = geo.attributes.uv;
     positions.push(...ps); normals.push(...ns); color.set(p.color).convertSRGBToLinear();
-    for (let i = 0; i < ps.length / 3; i++) colors.push(color.r, color.g, color.b);
+    if (uv) uvs.push(...uv.array);
+    for (let i = 0; i < ps.length / 3; i++) { colors.push(color.r, color.g, color.b); if (!uv) uvs.push(0, 0); }
     geo.dispose(); if (source !== geo) source.dispose();
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
   geometry.computeBoundingSphere(); return geometry;
 }
 
 function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
   const d = VEHICLES[kind], paint = police ? '#d8ded6' : d.color;
-  const body: ModelPart[] = [], wheels: ModelPart[] = [];
+  const body: ModelPart[] = [], wheels: ModelPart[] = [], rims: ModelPart[] = [];
   const wheel = (x: number, z: number, r: number) => {
-    wheels.push(
-      { type: 'wheel', color: '#26302f', x, y: r + .05, z, w: r, h: .24, d: r, rz: Math.PI / 2 },
+    wheels.push({ type: 'wheel', color: '#26302f', x, y: r + .05, z, w: r, h: .24, d: r, rz: Math.PI / 2 });
+    rims.push(
       { type: 'cylinder', color: '#b4b09a', x, y: r + .05, z, w: r * .42, h: .26, d: r * .42, rz: Math.PI / 2 },
       { type: 'box', color: '#65706a', x, y: r + .05, z, w: .27, h: .07, d: r * 1.35 },
       { type: 'box', color: '#65706a', x, y: r + .05, z, w: .27, h: r * 1.35, d: .07 },
@@ -209,27 +211,30 @@ function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
     );
     wheel(-.84, 1.13, .35); wheel(.84, 1.13, .35); wheel(-.84, -1.13, .35); wheel(.84, -1.13, .35);
   }
-  return { body, wheels };
+  const glassColors = new Set(['#455955', '#748f85', '#263c40', '#415d5c']);
+  return { body: body.filter(p => !glassColors.has(p.color)), wheels, rims, glass: body.filter(p => glassColors.has(p.color)) };
 }
 
 // ===== entities/vehicle =====
 export function makeVehicle(kit: Kit, kind: VehicleKind, police = false) {
   const T = kit.T, root = new T.Group(), body = new T.Group(); root.add(body);
   const parts = vehicleParts(kind, police);
-  meshFromParts(kit, body, parts.body, `procedural-${kind}-body`);
-  const wheelMesh = meshFromParts(kit, body, parts.wheels, `procedural-${kind}-wheels`);
-  const wheels: any[] = [wheelMesh];
+  meshFromParts(kit, body, parts.body, `procedural-${kind}-body`, kind === 'bike' ? 'metal' : 'paint');
+  if (parts.glass.length) meshFromParts(kit, body, parts.glass, `procedural-${kind}-glass`, 'glass');
+  const wheelMesh = meshFromParts(kit, body, parts.wheels, `procedural-${kind}-wheels`, 'rubber');
+  const rimMesh = meshFromParts(kit, body, parts.rims, `procedural-${kind}-rims`, 'metal');
+  const wheels: any[] = [wheelMesh, rimMesh];
   let lightBar: any = null, lightBarBlue: any = null;
   if (police) {
-    lightBar = kit.mk(body, '#d35643', -.34, 1.61, -.2, .55, .19, .3, 'rounded', { emissive: '#a92f21', emissiveIntensity: .7 });
-    lightBarBlue = kit.mk(body, '#558fa6', .34, 1.61, -.2, .55, .19, .3, 'rounded', { emissive: '#286b9b', emissiveIntensity: .7 });
+    lightBar = kit.mk(body, '#d35643', -.34, 1.61, -.2, .55, .19, .3, 'rounded', { pbr: 'emissive', emissive: '#a92f21', emissiveIntensity: .7 });
+    lightBarBlue = kit.mk(body, '#558fa6', .34, 1.61, -.2, .55, .19, .3, 'rounded', { pbr: 'emissive', emissive: '#286b9b', emissiveIntensity: .7 });
   }
   return { root, body, wheels, lightBar, lightBarBlue };
 }
 
 export function trafficGeometry(kit: Kit, kind: VehicleKind) {
   const parts = vehicleParts(kind);
-  return mergedGeometry(kit, [...parts.body, ...parts.wheels]);
+  return mergedGeometry(kit, [...parts.body, ...parts.glass, ...parts.wheels, ...parts.rims]);
 }
 
 export function makeOfficer(kit: Kit) {
@@ -253,6 +258,6 @@ export function makeOfficer(kit: Kit) {
     { type: 'smoothSphere', color: '#b08a63', x: -.4, y: .84, z: .2, w: .14, h: .14, d: .16 },
     { type: 'smoothSphere', color: '#b08a63', x: .43, y: .98, z: .36, w: .14, h: .14, d: .16 },
     { type: 'rounded', color: '#3d4641', x: .43, y: 1.3, z: .56, w: .12, h: .12, d: .4 },
-  ], 'procedural-police-officer');
+  ], 'procedural-police-officer', 'uniform');
   return root;
 }

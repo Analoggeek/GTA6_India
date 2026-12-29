@@ -14,6 +14,7 @@ No external images, fonts, music, or models are used. All city geometry, charact
 ## Procedural modelling
 
 - `src/game/core.ts` generates rounded boxes, tapered limbs, wheels, smooth spheres, domes, and foliage at runtime.
+- PBR material presets provide roughness/metalness, procedural roughness/normal maps, and generated environment reflections without external texture assets.
 - `src/game/models.ts` builds an articulated player, police officer, and detailed car, auto-rickshaw, bike, and bus models. Static parts are merged into vertex-coloured geometry to keep draw calls controlled.
 - `src/game/peds.ts` uses instanced procedural bodies, heads, arms, hair, legs, and shoes.
 - `src/game/city.ts` adds seeded facades, balconies, rooftop equipment, parks, landmarks, hospital details, and street furniture. Detail randomness is separate from the base city layout.
