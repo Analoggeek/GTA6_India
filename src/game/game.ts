@@ -23,7 +23,7 @@ export class Game {
   constructor(T: any, host: HTMLElement, callbacks: GameCallbacks) {
     this.T = T; this.host = host; this.callbacks = callbacks; this.kit = new Kit(T);
     this.city = CITIES.find(c => c.name === readSave('city', 'Mumbai')) || CITIES[0];
-    this.scene = new T.Scene(); this.scene.background = new T.Color('#cfc9b5'); this.scene.fog = new T.Fog('#d4c7ad', 65, 198);
+    this.scene = new T.Scene(); this.scene.environment = this.kit.environment; this.scene.background = new T.Color('#cfc9b5'); this.scene.fog = new T.Fog('#d4c7ad', 65, 198);
     this.camera = new T.PerspectiveCamera(60, 1, .12, 520); this.cameraTarget = new T.Vector3(); this.cameraDesired = new T.Vector3();
     this.cameraPivot = new T.Vector3(); this.cameraDirection = new T.Vector3(); this.cameraProbe = new T.Ray(); this.cameraBox = new T.Box3(); this.cameraHit = new T.Vector3();
     this.renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });

@@ -14,12 +14,12 @@ export class Pedestrians {
   constructor(g: Game) {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.color = new T.Color(); this.rng = seeded(hash(g.city.name + 'people'));
     const count = g.city.tier === 'metro' ? 60 : g.city.tier === 'big' ? 30 : 12;
-    this.body = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count);
-    this.head = new T.InstancedMesh(g.kit.geo('smoothSphere'), g.kit.mc('#ffffff'), count);
-    this.legs = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count * 2);
-    this.arms = new T.InstancedMesh(g.kit.geo('tapered'), g.kit.mc('#ffffff'), count * 2);
-    this.hair = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count);
-    this.shoes = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count * 2);
+    this.body = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff', { pbr: 'character' }), count);
+    this.head = new T.InstancedMesh(g.kit.geo('smoothSphere'), g.kit.mc('#ffffff', { pbr: 'character' }), count);
+    this.legs = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff', { pbr: 'character' }), count * 2);
+    this.arms = new T.InstancedMesh(g.kit.geo('tapered'), g.kit.mc('#ffffff', { pbr: 'character' }), count * 2);
+    this.hair = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff', { pbr: 'character' }), count);
+    this.shoes = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff', { pbr: 'rubber' }), count * 2);
     const meshes = [this.body, this.head, this.legs, this.arms, this.hair, this.shoes];
     for (const mesh of meshes) { mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); }
     for (let i = 0; i < count; i++) {

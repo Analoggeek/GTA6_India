@@ -54,12 +54,81 @@ function proceduralGeometry(T: any, type: string) {
   }
 }
 
+type PBRPreset = { roughness: number; metalness: number; envMapIntensity: number; maps?: boolean; transparent?: boolean; opacity?: number; depthWrite?: boolean };
+
+const PBR_PRESETS: Record<string, PBRPreset> = {
+  matte: { roughness: .86, metalness: 0, envMapIntensity: .35 },
+  concrete: { roughness: .82, metalness: .03, envMapIntensity: .45, maps: true },
+  ground: { roughness: .93, metalness: .01, envMapIntensity: .25, maps: true },
+  paint: { roughness: .28, metalness: .32, envMapIntensity: 1.1, maps: true },
+  metal: { roughness: .22, metalness: .88, envMapIntensity: 1.35, maps: true },
+  rubber: { roughness: .96, metalness: 0, envMapIntensity: .15 },
+  glass: { roughness: .08, metalness: .05, envMapIntensity: 1.4, transparent: true, opacity: .48, depthWrite: false },
+  character: { roughness: .72, metalness: .02, envMapIntensity: .45 },
+  uniform: { roughness: .62, metalness: .08, envMapIntensity: .55 },
+  foliage: { roughness: .84, metalness: 0, envMapIntensity: .25, maps: true },
+  emissive: { roughness: .35, metalness: .15, envMapIntensity: .8 },
+};
+
+function proceduralTexture(T: any, kind: 'roughness' | 'normal') {
+  const size = 64, data = new Uint8Array(size * size * 4);
+  let seed = kind === 'roughness' ? 1337 : 7331;
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < size * size; i++) {
+    const offset = i * 4;
+    if (kind === 'roughness') {
+      const value = 150 + Math.floor(random() * 105);
+      data[offset] = value; data[offset + 1] = value; data[offset + 2] = value; data[offset + 3] = 255;
+    } else {
+      data[offset] = 128 + Math.floor(random() * 38) - 19;
+      data[offset + 1] = 128 + Math.floor(random() * 38) - 19;
+      data[offset + 2] = 255; data[offset + 3] = 255;
+    }
+  }
+  const texture = new T.DataTexture(data, size, size, T.RGBAFormat);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.magFilter = T.LinearFilter; texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true; texture.repeat.set(2, 2); texture.needsUpdate = true;
+  return texture;
+}
+
+function makeEnvironment(T: any) {
+  if (typeof document === 'undefined') return null;
+  try {
+    const colors = ['#9fb9c5', '#d7e0ee', '#efd4b3', '#a17f64', '#c2b69a', '#7d8c57'];
+    const faces = colors.map((color, index) => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+      const context = canvas.getContext('2d'); if (!context) throw new Error('Canvas unavailable');
+      const gradient = context.createLinearGradient(0, 0, 0, 64);
+      gradient.addColorStop(0, color); gradient.addColorStop(1, '#f5debc');
+      context.fillStyle = gradient; context.fillRect(0, 0, 64, 64);
+      if (index === 0) { context.fillStyle = '#fff1c9'; context.beginPath(); context.arc(44, 18, 8, 0, Math.PI * 2); context.fill(); }
+      return canvas;
+    });
+    const texture = new T.CubeTexture(faces); texture.needsUpdate = true; texture.encoding = T.sRGBEncoding;
+    return texture;
+  } catch { return null; }
+}
+
 export class Kit {
-  T: any; materials = new Map<string, any>(); geometries = new Map<string, any>();
-  constructor(T: any) { this.T = T; }
+  T: any; materials = new Map<string, any>(); geometries = new Map<string, any>(); textures = new Map<string, any>(); environment: any;
+  constructor(T: any) { this.T = T; this.environment = makeEnvironment(T); }
+  texture(kind: 'roughness' | 'normal') {
+    if (!this.textures.has(kind)) this.textures.set(kind, proceduralTexture(this.T, kind));
+    return this.textures.get(kind);
+  }
   mc(color: string, extra: Record<string, any> = {}) {
     const key = color + JSON.stringify(extra);
-    if (!this.materials.has(key)) this.materials.set(key, new this.T.MeshStandardMaterial({ color: new this.T.Color(color).convertSRGBToLinear(), roughness: .87, flatShading: true, ...extra }));
+    if (!this.materials.has(key)) {
+      const { pbr = 'matte', ...options } = extra;
+      const preset = PBR_PRESETS[pbr] || PBR_PRESETS.matte;
+      const { maps: useMaps, ...values } = preset;
+      const maps = useMaps ? { roughnessMap: this.texture('roughness'), normalMap: this.texture('normal') } : {};
+      this.materials.set(key, new this.T.MeshStandardMaterial({
+        color: new this.T.Color(color).convertSRGBToLinear(), flatShading: true, envMap: this.environment,
+        ...values, ...maps, ...options,
+      }));
+    }
     return this.materials.get(key);
   }
   geo(type: string) {
@@ -70,7 +139,10 @@ export class Kit {
     const m = new this.T.Mesh(this.geo(type), this.mc(color, extra));
     m.position.set(x, y, z); m.scale.set(w, h, d); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
   }
-  dispose() { this.materials.forEach(m => m.dispose()); this.geometries.forEach(g => g.dispose()); this.materials.clear(); this.geometries.clear(); }
+  dispose() {
+    this.materials.forEach(m => m.dispose()); this.geometries.forEach(g => g.dispose()); this.textures.forEach(t => t.dispose()); this.environment?.dispose();
+    this.materials.clear(); this.geometries.clear(); this.textures.clear(); this.environment = null;
+  }
 }
 
 export type Instance = { x: number; y: number; z: number; w: number; h: number; d: number; color: string; rx?: number; ry?: number; rz?: number };
@@ -88,7 +160,8 @@ export class Batcher {
       items.forEach(o => { const key = type.includes('ground') || type.includes('skyline') ? 'global' : `${Math.floor(o.x / 36)},${Math.floor(o.z / 36)}`; if (!chunks.has(key)) chunks.set(key, []); chunks.get(key)!.push(o); });
       chunks.forEach((chunk, key) => {
         const geometry = this.kit.geo(type.split(':')[0]);
-        const mesh = new T.InstancedMesh(geometry, this.kit.mc('#ffffff'), chunk.length);
+        const pbr = type.includes('ground') ? 'ground' : type === 'leaf' || type === 'sphere' ? 'foliage' : 'concrete';
+        const mesh = new T.InstancedMesh(geometry, this.kit.mc('#ffffff', { pbr }), chunk.length);
         chunk.forEach((o, i) => {
           dummy.position.set(o.x, o.y, o.z); dummy.scale.set(o.w, o.h, o.d); dummy.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); dummy.updateMatrix();
           mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color.set(o.color).convertSRGBToLinear());
@@ -135,7 +208,7 @@ export function canvasSign(kit: Kit, text: string, bg: string, fg = '#fff3d9') {
     c.font = `700 ${lines.length > 1 ? 37 : 46}px Arial, sans-serif`; c.fillText(lines[0], 256, lines.length > 1 ? 46 : 65, 475);
     if (lines.length > 1) { c.font = '500 25px Arial, sans-serif'; c.fillText(lines[1], 256, 91, 450); }
     const texture = new kit.T.CanvasTexture(canvas); texture.anisotropy = 4; texture.encoding = kit.T.sRGBEncoding;
-    const material = new kit.T.MeshStandardMaterial({ map: texture, roughness: .85 });
+    const material = new kit.T.MeshStandardMaterial({ map: texture, roughness: .48, metalness: .08, envMap: kit.environment, envMapIntensity: .7 });
     kit.materials.set(`sign:${text}:${bg}`, material); return material;
   } catch { return kit.mc(bg); }
 }
