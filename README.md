@@ -1,6 +1,6 @@
 # Bharat Open World
 
-An original, mobile-first Three.js sandbox. This is a playable Phase 7 prototype, not a recreation of any commercial game or a geographically exact street map.
+An original, mobile-first Three.js sandbox. This is a playable Phase 8 prototype, not a recreation of any commercial game or a geographically exact street map.
 
 ## Run
 
@@ -10,6 +10,13 @@ An original, mobile-first Three.js sandbox. This is a playable Phase 7 prototype
 - The React entry point is `src/App.tsx`. Game systems live in `src/game/`, and the interface lives in `src/ui/`.
 
 No external images, fonts, music, or models are used. All city geometry, characters, vehicles, signs, effects, and sounds are procedural. City layouts are seeded by city name. The game starts in Mumbai, or the last selected city.
+
+## Procedural modelling
+
+- `src/game/core.ts` generates rounded boxes, tapered limbs, wheels, smooth spheres, domes, and foliage at runtime.
+- `src/game/models.ts` builds an articulated player, police officer, and detailed car, auto-rickshaw, bike, and bus models. Static parts are merged into vertex-coloured geometry to keep draw calls controlled.
+- `src/game/peds.ts` uses instanced procedural bodies, heads, arms, hair, legs, and shoes.
+- `src/game/city.ts` adds seeded facades, balconies, rooftop equipment, parks, landmarks, hospital details, and street furniture. Detail randomness is separate from the base city layout.
 
 ## Play
 

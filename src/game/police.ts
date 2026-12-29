@@ -112,5 +112,11 @@ export class Police {
     if (u.hp === 0) { u.down = 0; this.g.events.emit('kill', { kind: 'police', position: { x: u.x, z: u.z } }); }
   }
   clear() { this.units.forEach(u => { u.active = false; u.group.visible = false; }); }
-  dispose() { this.units.forEach(u => { u.group.parent?.remove(u.group); u.car.traverse((o: any) => { if (o.geometry?.attributes.color) o.geometry.dispose(); }); }); }
+  dispose() {
+    const shared = new Set(this.g.kit.geometries.values());
+    this.units.forEach(u => {
+      u.group.parent?.remove(u.group);
+      u.group.traverse((o: any) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
+    });
+  }
 }

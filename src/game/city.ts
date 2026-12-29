@@ -14,12 +14,119 @@ export class CityWorld {
     this.hospitalCell = [{ x: 54, z: 18 }, { x: -54, z: 18 }, { x: 54, z: 54 }, { x: -54, z: 54 }][hash(city.name) % 4];
     this.hospital = { x: this.hospitalCell.x, z: this.hospitalCell.z - 12.5 };
     this.batch = new Batcher(kit, this.root);
-    this.ground(); this.neighborhoods(); this.landmarks(); this.makeHospital(); this.streetFurniture(); this.distantSkyline();
+    this.ground(); this.neighborhoods(); this.landmarks(); this.makeHospital(); this.decorateBuildings(); this.decorateLandmarks(); this.streetFurniture(); this.decorateStreets(); this.distantSkyline();
     this.batch.build(); this.batch.focus(this.spawn.x, this.spawn.z); this.makeBirds();
   }
   box(color: string, x: number, y: number, z: number, w: number, h: number, d: number, solid = false, ry = 0) {
     this.batch.add('box', color, x, y, z, w, h, d, ry);
     if (solid) this.blocks.push({ x, z, w, d, h: y + h / 2 });
+  }
+  detailRng(x: number, z: number, salt = '') {
+    // A separate stream keeps the original city layout stable when details are added.
+    return seeded(hash(`${this.city.name}:${x}:${z}:${salt}`));
+  }
+  decorateBuildings() {
+    const buildings = [...this.blocks];
+    for (const b of buildings) {
+      if (b.minY || b.h < 5 || b.w < 4 || b.d < 4) continue;
+      const rng = this.detailRng(b.x, b.z, 'facade');
+      const front = b.z + b.d / 2 + .08, side = b.x + b.w / 2 + .08;
+      // A proper entrance, steps and a lintel give each block a readable street edge.
+      this.box('#46534e', b.x, 1.05, front, 1.15, 1.8, .12);
+      this.box('#d8cbaa', b.x, 2.02, front + .06, 1.45, .16, .28);
+      this.box('#b6a98e', b.x, .18, front + .35, 1.8, .18, .7);
+      const floors = Math.max(1, Math.floor((b.h - .5) / 2.75));
+      for (let f = 1; f < floors; f++) {
+        const y = 1.85 + f * 2.75;
+        if (y > b.h - 1) continue;
+        const columns = Math.max(1, Math.floor(b.w / 6));
+        for (let j = 0; j < columns; j++) {
+          const wx = b.x - b.w / 2 + 2.2 + j * 5.4;
+          if (wx > b.x + b.w / 2 - 1) continue;
+          // Projecting frames and sills make the facade less flat than a plain box.
+          this.box('#d8ceb5', wx, y + .78, front + .03, 1.42, .16, .1);
+          this.box('#d8ceb5', wx, y - .78, front + .03, 1.42, .12, .1);
+          this.box('#d8ceb5', wx - .68, y, front + .03, .1, 1.55, .1);
+          this.box('#d8ceb5', wx + .68, y, front + .03, .1, 1.55, .1);
+          if ((f + j) % 2 === 0 && b.w > 7) {
+            const balconyZ = b.z + b.d / 2 + .55;
+            this.box('#b7a88e', wx, y - .86, balconyZ, 2.35, .16, .95);
+            this.box('#59645d', wx, y - .05, balconyZ + .43, 2.35, .07, .07);
+            for (let r = -1; r <= 1; r++) this.box('#59645d', wx + r * .85, y - .43, balconyZ + .43, .07, .8, .07);
+          }
+        }
+      }
+      // Drainpipe, AC unit and a small roof terrace are seeded per building.
+      this.batch.add('cylinder', '#5c675e', side, b.h / 2, b.z - b.d * .28, .07, b.h, .07);
+      if (rng() > .35) {
+        const ax = b.x - b.w * .28, az = b.z - b.d / 2 - .12;
+        const ay = Math.min(b.h - 1, 3.2 + rng() * Math.max(1, b.h - 4));
+        this.box('#a8aaa0', ax, ay, az, 1, .65, .35);
+        this.batch.add('cylinder', '#65716b', ax, ay, az - .2, .22, .38, .22, 0, 0, Math.PI / 2);
+      }
+      const roof = b.h + .55;
+      this.box('#8f8878', b.x, roof, b.z, b.w * .72, .18, b.d * .58);
+      this.batch.add('cylinder', '#3b4641', b.x + b.w * .24, roof + .55, b.z - b.d * .2, .42, .8, .42);
+      this.batch.add('cylinder', '#303a37', b.x + b.w * .24, roof + 1, b.z - b.d * .2, .48, .12, .48);
+      if (rng() > .45) {
+        this.batch.add('box', '#354f5b', b.x - b.w * .2, roof + .35, b.z + b.d * .18, b.w * .32, .08, b.d * .24, 0, 0, .18);
+        this.box('#7c8580', b.x - b.w * .2, roof + .15, b.z + b.d * .18, b.w * .34, .12, b.d * .26);
+      }
+      if (rng() > .55) {
+        this.batch.add('cylinder', '#7c8178', b.x - b.w * .32, roof + .9, b.z - b.d * .25, .05, 1.8, .05);
+        this.box('#7c8178', b.x - b.w * .32, roof + 1.65, b.z - b.d * .25, .8, .05, .05);
+      }
+    }
+  }
+  decorateLandmarks() {
+    // Carved columns, a domed arch crown and a readable clock face.
+    for (const side of [-1, 1]) {
+      const x = side * 6.1, z = -53;
+      this.batch.add('cylinder', '#e0cda9', x, .55, z, 2.1, .35, 2.1);
+      this.batch.add('cylinder', '#d8c29c', x, 4.2, z, 1.7, 7.8, 1.7);
+      this.box('#e5d2ad', x, 8.95, z, 4.6, .18, 6.8);
+      this.batch.add('cone', '#9d875f', x, 12.8, z, .28, 1.8, .28);
+    }
+    this.batch.add('dome', '#c8ac7f', 0, 10.4, -53, 3.2, 1.4, 2.6);
+    for (let i = 0; i < 4; i++) this.box('#c8b996', 0, .1 + i * .08, -40 - i * .5, 12 - i * 1.2, .16, .6);
+    this.batch.add('cylinder', '#f0e4c4', 54, 13.8, -51.68, 1, .08, 1, 0, 0, Math.PI / 2);
+    this.batch.add('cylinder', '#646a5d', 54, 13.8, -51.62, .78, .09, .78, 0, 0, Math.PI / 2);
+    this.box('#646a5d', 54, 13.95, -51.54, .09, .65, .05);
+    this.box('#646a5d', 54.3, 13.8, -51.53, .65, .08, .05);
+    this.batch.add('dome', '#8f8976', 54, 16.8, -54, 2.2, 2, 2.2);
+  }
+  decorateStreets() {
+    for (let n = -3; n <= 3; n++) for (const side of [-1, 1]) {
+      const x = side * 7.3, z = n * ROAD + 12;
+      this.batch.add('sphere', '#f0d89b', x - side * 1.2, 5.86, z, .28, .18, .28);
+      if (n % 2 === 0) {
+        const bx = x + side * .9, bz = z - 3;
+        this.box('#806744', bx, .55, bz, 1.8, .16, .65);
+        this.box('#806744', bx, .95, bz - .28, 1.8, .65, .12);
+        for (const dx of [-.7, .7]) this.box('#4b5750', bx + dx, .3, bz, .12, .5, .5);
+      }
+      this.batch.add('cylinder', '#6c756b', side * 5.8, .45, z + 5, .12, .9, .12);
+      this.batch.add('sphere', '#d4c58e', side * 5.8, .92, z + 5, .14, .14, .14);
+    }
+    for (let n = -2; n <= 2; n++) {
+      const x = n % 2 === 0 ? -9.5 : 9.5, z = n * ROAD - 8;
+      this.box('#596b62', x, .75, z, .65, 1.5, .45);
+      this.box('#d1c49e', x, 1.55, z, .75, .12, .55);
+      this.batch.add('cylinder', '#4c5d53', x + .5, 1.8, z, .05, 2.2, .05);
+      this.box('#d8cba8', x + .5, 2.75, z, .9, .55, .08);
+    }
+    for (const s of this.shopFronts) {
+      this.batch.add('cylinder', '#8f6441', s.x, .45, s.z + 4, .28, .7, .28);
+      this.batch.add('sphere', '#7f9b55', s.x, .95, s.z + 4, .42, .42, .42);
+      this.batch.add('cylinder', '#8f6441', s.x, .35, s.z - 4, .24, .5, .24);
+      this.batch.add('sphere', '#9bba55', s.x, .75, s.z - 4, .34, .34, .34);
+    }
+    for (let n = -3; n <= 3; n++) {
+      const z = n * ROAD + 18;
+      this.box('#d8cba8', -2, .09, z, .12, .02, 1.4);
+      this.box('#d8cba8', -2, .09, z - .55, .5, .02, .12);
+      this.box('#d8cba8', -2, .09, z + .55, .5, .02, .12);
+    }
   }
   ground() {
     const b = this.batch;
@@ -129,16 +236,33 @@ export class CityWorld {
   }
   tree(x: number, z: number, palm = false) {
     const b = this.batch, height = palm ? 6 + this.rng() * 2 : 3.7;
+    const rng = this.detailRng(x, z, palm ? 'palm' : 'tree');
     b.add('cylinder', '#8a7855', x, height / 2, z, palm ? .19 : .25, height, palm ? .19 : .25, 0, palm ? .04 : 0);
     if (palm) {
       for (let j = 0; j < 7; j++) {
         const a = j / 7 * Math.PI * 2;
         b.add('leaf', j % 2 ? '#64844f' : '#476e45', x + Math.sin(a) * 1.1, height - .1, z + Math.cos(a) * 1.1, .75, .26, 1.7, a, 0, .18 + j % 2 * .2);
       }
+      for (let j = 0; j < 5; j++) {
+        const a = j / 5 * Math.PI * 2 + .35;
+        b.add('leaf', j % 2 ? '#789454' : '#557b49', x + Math.sin(a) * .75, height - .55, z + Math.cos(a) * .75, .58, .2, 1.25, a, 0, .35);
+      }
       b.add('sphere', '#7f8d52', x, height + .1, z, .8, .5, .8);
+      for (let j = 0; j < 3; j++) {
+        const a = j / 3 * Math.PI * 2;
+        b.add('cylinder', '#765f43', x + Math.sin(a) * .35, height - .65, z + Math.cos(a) * .35, .09, 1.25, .09, a, .55);
+      }
     } else {
+      for (let j = 0; j < 3; j++) {
+        const a = j / 3 * Math.PI * 2 + rng() * .4;
+        b.add('cylinder', '#765f43', x + Math.sin(a) * .45, height - .4, z + Math.cos(a) * .45, .12, 1.8, .12, a, .55);
+      }
       b.add('sphere', '#7d8c57', x, height + .5, z, 1.8, 1.6, 1.8);
       b.add('sphere', '#87925f', x + .5, height + 1.2, z - .3, 1.4, 1.4, 1.4);
+      for (let j = 0; j < 4; j++) {
+        const a = j / 4 * Math.PI * 2 + rng() * .5, radius = .65 + rng() * .55;
+        b.add('sphere', j % 2 ? '#6f8652' : '#94a065', x + Math.sin(a) * radius, height + .65 + rng() * .8, z + Math.cos(a) * radius, .85 + rng() * .35, .75 + rng() * .35, .85 + rng() * .35);
+      }
     }
   }
   park(x: number, z: number) {
@@ -149,6 +273,16 @@ export class CityWorld {
     for (let j = 0; j < 5; j++) this.tree(x - 8 + this.rng() * 16, z - 8 + this.rng() * 16);
     this.box('#806744', x + 5, .85, z + 4, 3, .25, 1);
     this.box('#806744', x + 5, 1.25, z + 4.45, 3, .8, .16);
+    const rng = this.detailRng(x, z, 'park');
+    this.batch.add('cylinder', '#a7a58e', x + 4, .48, z - 4, 1.35, .25, 1.35);
+    this.batch.add('cylinder', '#6f9295', x + 4, .64, z - 4, 1.05, .12, 1.05);
+    this.batch.add('sphere', '#a8c2b3', x + 4, .85, z - 4, .35, .5, .35);
+    for (let j = 0; j < 8; j++) {
+      const a = j / 8 * Math.PI * 2 + rng() * .3;
+      this.batch.add('sphere', j % 2 ? '#d28b46' : '#b96e62', x + Math.sin(a) * 8, .55, z + Math.cos(a) * 8, .25, .25, .25);
+    }
+    this.box('#806744', x - 5, .55, z - 4, 2.2, .16, .65);
+    this.box('#806744', x - 5, .95, z - 4.28, 2.2, .65, .12);
   }
   landmarks() {
     // The open middle of the arch has no ground-level collider.
@@ -190,6 +324,12 @@ export class CityWorld {
     const sign = new this.kit.T.Mesh(new this.kit.T.PlaneGeometry(8, 1.2), canvasSign(this.kit, 'HOSPITAL', '#d6dbcd', '#55706b'));
     sign.position.set(x, 3.8, z - 7.25); sign.rotation.y = Math.PI; this.root.add(sign); this.signs.push(sign);
     this.box('#b5b7a6', x, .22, z - 10, 6, .4, 6);
+    // Helipad and a shaded entrance make the hospital readable from the road.
+    this.batch.add('cylinder', '#c4c8ba', x + 8, .08, z - 10, 3, .08, 3);
+    this.box('#ba5143', x + 8, .14, z - 10, 2.8, .03, .35);
+    this.box('#ba5143', x + 8, .14, z - 10, .35, .03, 2.8);
+    this.box('#c4c8ba', x, 3.2, z - 8.5, 6, .18, 2);
+    for (const side of [-1, 1]) this.batch.add('cylinder', '#8d9990', x + side * 2.6, 1.6, z - 8.5, .1, 3.2, .1);
   }
   streetFurniture() {
     for (let n = -3; n <= 3; n++) for (const side of [-1, 1]) {

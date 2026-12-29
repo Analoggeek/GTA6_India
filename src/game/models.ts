@@ -2,115 +2,257 @@ import { Kit } from './core';
 import { VEHICLES } from './data';
 import type { VehicleKind } from './types';
 
+export type ModelPart = {
+  type?: string; color: string; x: number; y: number; z: number;
+  w: number; h: number; d: number; rx?: number; ry?: number; rz?: number;
+};
+
+type VehicleParts = { body: ModelPart[]; wheels: ModelPart[] };
+
+function meshFromParts(kit: Kit, parent: any, parts: ModelPart[], name: string) {
+  const mesh = new kit.T.Mesh(mergedGeometry(kit, parts), kit.mc('#ffffff', { vertexColors: true }));
+  mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+}
+
 // ===== entities/player =====
 export function makePlayer(kit: Kit) {
   const T = kit.T, root = new T.Group(), body = new T.Group(); root.add(body);
-  kit.mk(body, '#d37943', 0, 1.19, 0, .59, .66, .35);
-  kit.mk(body, '#cc703c', -.34, 1.17, .01, .19, .58, .24);
-  const arm = kit.mk(body, '#cc703c', .34, 1.17, .01, .19, .58, .24);
-  kit.mk(body, '#b88b65', -.34, .85, .02, .15, .15, .18);
-  kit.mk(body, '#c4936d', .34, .85, .02, .15, .15, .18);
-  kit.mk(body, '#b98c69', 0, 1.75, .015, .35, .4, .34);
-  kit.mk(body, '#2e302b', 0, 1.94, -.025, .39, .18, .37);
-  kit.mk(body, '#2e302b', 0, 1.81, -.17, .37, .24, .08);
+
+  // Torso, head and wardrobe are one vertex-coloured procedural mesh. This
+  // keeps the extra detail inexpensive while retaining articulated limbs.
+  meshFromParts(kit, body, [
+    { type: 'rounded', color: '#d37943', x: 0, y: 1.19, z: 0, w: .62, h: .68, d: .38 },
+    { type: 'rounded', color: '#cc703c', x: -.25, y: 1.2, z: .19, w: .25, h: .55, d: .055 },
+    { type: 'rounded', color: '#cc703c', x: .25, y: 1.2, z: .19, w: .25, h: .55, d: .055 },
+    { type: 'box', color: '#635d48', x: 0, y: 1.22, z: -.24, w: .46, h: .54, d: .18 },
+    { type: 'rounded', color: '#8d7857', x: 0, y: 1.23, z: -.35, w: .34, h: .4, d: .12 },
+    { type: 'box', color: '#b99a6a', x: 0, y: .89, z: 0, w: .62, h: .1, d: .4 },
+    { type: 'box', color: '#e0c58e', x: 0, y: .89, z: .21, w: .09, h: .08, d: .035 },
+    { type: 'box', color: '#e7d7b5', x: 0, y: 1.2, z: .222, w: .035, h: .48, d: .025 },
+    { type: 'box', color: '#a9583c', x: -.17, y: 1.03, z: .225, w: .14, h: .12, d: .035 },
+    { type: 'box', color: '#a9583c', x: .17, y: 1.03, z: .225, w: .14, h: .12, d: .035 },
+    { type: 'rounded', color: '#d8c6a5', x: 0, y: 1.49, z: .01, w: .42, h: .12, d: .3 },
+    { type: 'smoothSphere', color: '#b98c69', x: 0, y: 1.76, z: .015, w: .35, h: .4, d: .34 },
+    { type: 'rounded', color: '#2e302b', x: 0, y: 1.96, z: -.025, w: .39, h: .18, d: .37 },
+    { type: 'rounded', color: '#2e302b', x: 0, y: 1.82, z: -.17, w: .37, h: .25, d: .08 },
+    { type: 'sphere', color: '#b98c69', x: -.18, y: 1.75, z: .015, w: .07, h: .12, d: .08 },
+    { type: 'sphere', color: '#b98c69', x: .18, y: 1.75, z: .015, w: .07, h: .12, d: .08 },
+    { type: 'sphere', color: '#252b29', x: -.085, y: 1.79, z: .18, w: .035, h: .035, d: .025 },
+    { type: 'sphere', color: '#252b29', x: .085, y: 1.79, z: .18, w: .035, h: .035, d: .025 },
+    { type: 'sphere', color: '#c4936d', x: 0, y: 1.72, z: .205, w: .05, h: .065, d: .06 },
+    { type: 'box', color: '#7e4e42', x: 0, y: 1.65, z: .19, w: .12, h: .025, d: .02 },
+  ], 'procedural-player-body');
+
+  const armParts = (): ModelPart[] => [
+    { type: 'rounded', color: '#cc703c', x: 0, y: -.18, z: 0, w: .2, h: .38, d: .24 },
+    { type: 'box', color: '#8d7857', x: 0, y: -.35, z: 0, w: .21, h: .08, d: .25 },
+    { type: 'tapered', color: '#c4936d', x: 0, y: -.51, z: .02, w: .15, h: .3, d: .17 },
+    { type: 'smoothSphere', color: '#c4936d', x: 0, y: -.69, z: .035, w: .15, h: .15, d: .18 },
+  ];
+  const legParts = (): ModelPart[] => [
+    { type: 'rounded', color: '#35454b', x: 0, y: -.25, z: 0, w: .25, h: .5, d: .28 },
+    { type: 'sphere', color: '#35454b', x: 0, y: -.49, z: .02, w: .22, h: .18, d: .24 },
+    { type: 'tapered', color: '#35454b', x: 0, y: -.61, z: 0, w: .22, h: .38, d: .25 },
+    { type: 'rounded', color: '#ded9c4', x: 0, y: -.79, z: .07, w: .27, h: .16, d: .43 },
+    { type: 'box', color: '#8b8675', x: 0, y: -.86, z: .07, w: .28, h: .035, d: .44 },
+  ];
+
+  const leftArm = new T.Group(), rightArm = new T.Group();
+  leftArm.position.set(-.36, 1.43, 0); rightArm.position.set(.36, 1.43, 0); body.add(leftArm, rightArm);
+  meshFromParts(kit, leftArm, armParts(), 'procedural-player-left-arm');
+  meshFromParts(kit, rightArm, armParts(), 'procedural-player-right-arm');
+
   const leftLeg = new T.Group(), rightLeg = new T.Group(); body.add(leftLeg, rightLeg);
   leftLeg.position.set(-.16, .88, 0); rightLeg.position.set(.16, .88, 0);
-  for (const leg of [leftLeg, rightLeg]) {
-    kit.mk(leg, '#35454b', 0, -.34, 0, .25, .7, .28);
-    kit.mk(leg, '#ded9c4', 0, -.73, .045, .27, .16, .42);
-  }
-  kit.mk(body, '#635d48', 0, 1.23, -.24, .42, .51, .2);
-  kit.mk(body, '#8d7857', -.22, 1.36, -.1, .06, .44, .1);
-  kit.mk(body, '#8d7857', .22, 1.36, -.1, .06, .44, .1);
-  const gun = new T.Group(); body.add(gun); gun.position.set(.39, 1.24, .35);
-  kit.mk(gun, '#3c4140', 0, .02, .12, .11, .13, .38);
-  kit.mk(gun, '#292f30', 0, -.1, 0, .1, .2, .13);
-  const rifle = kit.mk(gun, '#37403d', 0, 0, .32, .13, .18, .82); rifle.visible = false;
-  gun.visible = false;
-  return { root, body, arm, leftLeg, rightLeg, gun, rifle };
+  meshFromParts(kit, leftLeg, legParts(), 'procedural-player-left-leg');
+  meshFromParts(kit, rightLeg, legParts(), 'procedural-player-right-leg');
+
+  const gun = new T.Group(); gun.position.set(.39, 1.24, .35); body.add(gun);
+  meshFromParts(kit, gun, [
+    { type: 'rounded', color: '#3c4140', x: 0, y: .02, z: .12, w: .11, h: .13, d: .38 },
+    { type: 'cylinder', color: '#292f30', x: 0, y: .04, z: .34, w: .045, h: .2, d: .045, rx: Math.PI / 2 },
+    { type: 'rounded', color: '#292f30', x: 0, y: -.1, z: 0, w: .1, h: .2, d: .13 },
+    { type: 'box', color: '#8b8b7c', x: 0, y: -.02, z: -.02, w: .12, h: .035, d: .08 },
+  ], 'procedural-pistol');
+
+  const rifle = new T.Group(); rifle.position.copy(gun.position); body.add(rifle);
+  meshFromParts(kit, rifle, [
+    { type: 'rounded', color: '#37403d', x: 0, y: 0, z: .32, w: .13, h: .18, d: .82 },
+    { type: 'cylinder', color: '#252c2b', x: 0, y: .02, z: .82, w: .035, h: .42, d: .035, rx: Math.PI / 2 },
+    { type: 'rounded', color: '#4b5148', x: 0, y: -.02, z: -.18, w: .12, h: .2, d: .35 },
+    { type: 'box', color: '#242b29', x: 0, y: -.16, z: .18, w: .09, h: .25, d: .13 },
+    { type: 'box', color: '#242b29', x: 0, y: .14, z: .22, w: .07, h: .08, d: .28 },
+    { type: 'box', color: '#a68b5c', x: 0, y: -.02, z: -.02, w: .14, h: .04, d: .18 },
+  ], 'procedural-rifle');
+  gun.visible = false; rifle.visible = false;
+
+  return { root, body, arm: rightArm, leftArm, leftLeg, rightLeg, gun, rifle };
 }
 
-// Combine primitive parts once so an entire traffic vehicle is one draw call.
-export function mergedGeometry(kit: Kit, parts: { type?: string; color: string; x: number; y: number; z: number; w: number; h: number; d: number; rz?: number }[]) {
+// Combine primitive parts once so a detailed vehicle remains one draw call.
+export function mergedGeometry(kit: Kit, parts: ModelPart[]) {
   const T = kit.T, positions: number[] = [], normals: number[] = [], colors: number[] = [], dummy = new T.Object3D(), color = new T.Color();
   for (const p of parts) {
-    dummy.position.set(p.x, p.y, p.z); dummy.scale.set(p.w, p.h, p.d); dummy.rotation.set(0, 0, p.rz || 0); dummy.updateMatrix();
+    dummy.position.set(p.x, p.y, p.z); dummy.scale.set(p.w, p.h, p.d);
+    dummy.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0); dummy.updateMatrix();
     const source = kit.geo(p.type || 'box').clone();
     const geo = source.index ? source.toNonIndexed() : source;
-    geo.applyMatrix4(dummy.matrix); const ps = geo.attributes.position.array, ns = geo.attributes.normal.array;
+    geo.applyMatrix4(dummy.matrix);
+    const ps = geo.attributes.position.array, ns = geo.attributes.normal.array;
     positions.push(...ps); normals.push(...ns); color.set(p.color).convertSRGBToLinear();
     for (let i = 0; i < ps.length / 3; i++) colors.push(color.r, color.g, color.b);
     geo.dispose(); if (source !== geo) source.dispose();
   }
   const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3)); geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3)); geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geometry.computeBoundingSphere(); return geometry;
+}
+
+function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
+  const d = VEHICLES[kind], paint = police ? '#d8ded6' : d.color;
+  const body: ModelPart[] = [], wheels: ModelPart[] = [];
+  const wheel = (x: number, z: number, r: number) => {
+    wheels.push(
+      { type: 'wheel', color: '#26302f', x, y: r + .05, z, w: r, h: .24, d: r, rz: Math.PI / 2 },
+      { type: 'cylinder', color: '#b4b09a', x, y: r + .05, z, w: r * .42, h: .26, d: r * .42, rz: Math.PI / 2 },
+      { type: 'box', color: '#65706a', x, y: r + .05, z, w: .27, h: .07, d: r * 1.35 },
+      { type: 'box', color: '#65706a', x, y: r + .05, z, w: .27, h: r * 1.35, d: .07 },
+    );
+  };
+
+  if (kind === 'bike') {
+    body.push(
+      { type: 'rounded', color: '#394844', x: 0, y: .62, z: -.05, w: .4, h: .35, d: 1.2 },
+      { type: 'rounded', color: paint, x: 0, y: .88, z: .12, w: .42, h: .28, d: .65 },
+      { type: 'rounded', color: '#252e2e', x: 0, y: 1.02, z: -.28, w: .4, h: .14, d: .7 },
+      { type: 'cylinder', color: '#a8aa96', x: 0, y: 1.02, z: .65, w: .06, h: .7, d: .06, rz: Math.PI / 2 },
+      { type: 'cylinder', color: '#252e2e', x: 0, y: .72, z: .65, w: .07, h: .65, d: .07, rx: -.35 },
+      { type: 'smoothSphere', color: '#e0d3a9', x: 0, y: .93, z: .78, w: .18, h: .18, d: .12 },
+      { type: 'cylinder', color: '#858b80', x: .25, y: .38, z: -.45, w: .09, h: .85, d: .09, rx: Math.PI / 2 },
+      { type: 'box', color: paint, x: 0, y: .55, z: .72, w: .48, h: .08, d: .55 },
+      { type: 'box', color: '#b94f3f', x: 0, y: .82, z: -.62, w: .24, h: .12, d: .06 },
+    );
+    wheel(0, .72, .37); wheel(0, -.72, .37);
+  } else if (kind === 'auto') {
+    body.push(
+      { type: 'rounded', color: paint, x: 0, y: .62, z: 0, w: 1.4, h: .58, d: 2.2 },
+      { type: 'rounded', color: '#d8b548', x: 0, y: 1.42, z: -.25, w: 1.4, h: .3, d: 1.9 },
+      { type: 'rounded', color: '#d8b548', x: 0, y: 1.12, z: -.25, w: 1.32, h: .72, d: 1.65 },
+      { type: 'box', color: '#313b32', x: 0, y: 1.25, z: -.98, w: 1.34, h: .65, d: .15 },
+      { type: 'box', color: '#d3b24f', x: 0, y: 1.25, z: .63, w: 1.35, h: .92, d: .1 },
+      { type: 'box', color: '#748f85', x: 0, y: 1.38, z: .7, w: 1.1, h: .49, d: .04 },
+      { type: 'box', color: '#748f85', x: -.68, y: 1.25, z: -.2, w: .04, h: .55, d: 1.15 },
+      { type: 'box', color: '#748f85', x: .68, y: 1.25, z: -.2, w: .04, h: .55, d: 1.15 },
+      { type: 'rounded', color: '#4b4438', x: 0, y: .93, z: -.35, w: .85, h: .18, d: .65 },
+      { type: 'cylinder', color: '#30342f', x: 0, y: 1.03, z: .48, w: .04, h: .65, d: .04, rz: Math.PI / 2 },
+      { type: 'smoothSphere', color: '#f1d58a', x: -.43, y: .72, z: 1.13, w: .18, h: .16, d: .08 },
+      { type: 'smoothSphere', color: '#f1d58a', x: .43, y: .72, z: 1.13, w: .18, h: .16, d: .08 },
+      { type: 'box', color: '#c5b77e', x: 0, y: .48, z: 1.14, w: 1.25, h: .13, d: .08 },
+      { type: 'box', color: '#913c2e', x: 0, y: .72, z: -1.13, w: 1.2, h: .12, d: .06 },
+    );
+    wheel(-.62, -.68, .3); wheel(.62, -.68, .3); wheel(0, .85, .3);
+  } else if (kind === 'bus') {
+    body.push(
+      { type: 'rounded', color: paint, x: 0, y: 1.6, z: 0, w: 2.4, h: 2.5, d: 7 },
+      { type: 'rounded', color: '#dad6c0', x: 0, y: 1.25, z: 0, w: 2.44, h: .3, d: 7.04 },
+      { type: 'rounded', color: '#415d5c', x: 0, y: 2.12, z: 0, w: 2.44, h: .85, d: 6.6 },
+      { type: 'rounded', color: paint, x: 0, y: 2.82, z: 0, w: 2.42, h: .2, d: 7.01 },
+      { type: 'box', color: '#9b4736', x: 0, y: 2.75, z: 0, w: 2.43, h: .16, d: 7.02 },
+      { type: 'box', color: '#d8d0b4', x: 0, y: .62, z: 3.53, w: 2.15, h: .2, d: .08 },
+      { type: 'box', color: '#d8d0b4', x: 0, y: .62, z: -3.53, w: 2.15, h: .2, d: .08 },
+      { type: 'box', color: '#263c40', x: 0, y: 2.12, z: 3.32, w: 2.05, h: .72, d: .05 },
+      { type: 'box', color: '#263c40', x: 0, y: 2.12, z: -3.32, w: 2.05, h: .72, d: .05 },
+      { type: 'box', color: '#e7d8a9', x: -.72, y: 1.02, z: 3.55, w: .38, h: .2, d: .06 },
+      { type: 'box', color: '#e7d8a9', x: .72, y: 1.02, z: 3.55, w: .38, h: .2, d: .06 },
+      { type: 'box', color: '#a83e35', x: -.82, y: 1.02, z: -3.55, w: .3, h: .18, d: .06 },
+      { type: 'box', color: '#a83e35', x: .82, y: 1.02, z: -3.55, w: .3, h: .18, d: .06 },
+      { type: 'box', color: '#d6c58e', x: 0, y: 2.65, z: 3.38, w: 1.25, h: .25, d: .06 },
+      { type: 'box', color: '#6b7770', x: -1.25, y: 1.25, z: .8, w: .08, h: 1.7, d: .08 },
+      { type: 'box', color: '#6b7770', x: 1.25, y: 1.25, z: .8, w: .08, h: 1.7, d: .08 },
+      { type: 'box', color: '#6b7770', x: -1.25, y: 1.25, z: -.8, w: .08, h: 1.7, d: .08 },
+      { type: 'box', color: '#6b7770', x: 1.25, y: 1.25, z: -.8, w: .08, h: 1.7, d: .08 },
+    );
+    for (const z of [-2.35, -.8, .8, 2.35]) {
+      body.push(
+        { type: 'box', color: '#d4c9a7', x: -1.23, y: 2.12, z, w: .06, h: .82, d: .08 },
+        { type: 'box', color: '#d4c9a7', x: 1.23, y: 2.12, z, w: .06, h: .82, d: .08 },
+      );
+    }
+    wheel(-1.12, 2.1, .48); wheel(1.12, 2.1, .48); wheel(-1.12, -2.1, .48); wheel(1.12, -2.1, .48);
+  } else {
+    body.push(
+      { type: 'rounded', color: paint, x: 0, y: .64, z: 0, w: 1.8, h: .64, d: 3.6 },
+      { type: 'rounded', color: paint, x: 0, y: .94, z: 1.12, w: 1.65, h: .25, d: 1.15 },
+      { type: 'rounded', color: '#455955', x: 0, y: 1.18, z: -.12, w: 1.45, h: .5, d: 1.75 },
+      { type: 'rounded', color: paint, x: 0, y: 1.48, z: -.25, w: 1.57, h: .12, d: 1.35 },
+      { type: 'box', color: paint, x: 0, y: 1.18, z: .78, w: 1.48, h: .52, d: .1 },
+      { type: 'box', color: paint, x: 0, y: 1.18, z: -1.02, w: 1.48, h: .52, d: .1 },
+      { type: 'box', color: paint, x: -.75, y: 1.18, z: -.12, w: .1, h: .52, d: 1.65 },
+      { type: 'box', color: paint, x: .75, y: 1.18, z: -.12, w: .1, h: .52, d: 1.65 },
+      { type: 'box', color: '#d7cba5', x: 0, y: .7, z: 1.82, w: 1.55, h: .15, d: .06 },
+      { type: 'box', color: '#913c2e', x: 0, y: .74, z: -1.82, w: 1.5, h: .12, d: .06 },
+      { type: 'box', color: '#293b3d', x: 0, y: .62, z: 1.86, w: .72, h: .18, d: .05 },
+      { type: 'box', color: '#f1dfa4', x: -.57, y: .82, z: 1.84, w: .36, h: .16, d: .06 },
+      { type: 'box', color: '#f1dfa4', x: .57, y: .82, z: 1.84, w: .36, h: .16, d: .06 },
+      { type: 'box', color: '#a83e35', x: -.57, y: .82, z: -1.84, w: .32, h: .15, d: .06 },
+      { type: 'box', color: '#a83e35', x: .57, y: .82, z: -1.84, w: .32, h: .15, d: .06 },
+      { type: 'rounded', color: paint, x: -.94, y: 1.13, z: .55, w: .22, h: .16, d: .3 },
+      { type: 'rounded', color: paint, x: .94, y: 1.13, z: .55, w: .22, h: .16, d: .3 },
+      { type: 'box', color: '#c5b77e', x: -.91, y: 1.0, z: -.2, w: .05, h: .06, d: .25 },
+      { type: 'box', color: '#c5b77e', x: .91, y: 1.0, z: -.2, w: .05, h: .06, d: .25 },
+    );
+    if (police) body.push(
+      { type: 'box', color: '#43647a', x: 0, y: .94, z: -.1, w: 1.82, h: .16, d: 2.1 },
+      { type: 'box', color: '#f0eee0', x: 0, y: 1.02, z: 1.84, w: .7, h: .16, d: .04 },
+    );
+    wheel(-.84, 1.13, .35); wheel(.84, 1.13, .35); wheel(-.84, -1.13, .35); wheel(.84, -1.13, .35);
+  }
+  return { body, wheels };
 }
 
 // ===== entities/vehicle =====
 export function makeVehicle(kit: Kit, kind: VehicleKind, police = false) {
   const T = kit.T, root = new T.Group(), body = new T.Group(); root.add(body);
-  const d = VEHICLES[kind], paint = police ? '#d8ded6' : d.color;
-  const wheels: any[] = [];
-  const wheelParts: any[] = [];
-  const wheel = (x: number, z: number, r: number) => wheelParts.push({ type: 'cylinder', color: '#303b39', x, y: r + .05, z, w: r, h: .21, d: r, rz: Math.PI / 2 });
-  if (kind === 'bike') {
-    kit.mk(body, '#394844', 0, .65, -.05, .4, .35, 1.2);
-    kit.mk(body, '#252e2e', 0, .95, -.15, .4, .14, .7);
-    kit.mk(body, '#a8aa96', 0, .95, .65, .7, .08, .09);
-    kit.mk(body, '#e0d3a9', 0, .85, .77, .25, .22, .1);
-    wheel(0, .72, .37); wheel(0, -.72, .37);
-  } else if (kind === 'auto') {
-    kit.mk(body, paint, 0, .67, 0, 1.4, .58, 2.2);
-    kit.mk(body, '#d8b548', 0, 1.56, -.25, 1.4, .28, 1.9);
-    kit.mk(body, '#313b32', 0, 1.3, -.98, 1.34, .65, .15);
-    kit.mk(body, '#d3b24f', 0, 1.25, .63, 1.35, .92, .1);
-    kit.mk(body, '#748f85', 0, 1.38, .7, 1.1, .49, .04);
-    wheel(-.62, -.68, .3); wheel(.62, -.68, .3); wheel(0, .85, .3);
-  } else if (kind === 'bus') {
-    kit.mk(body, paint, 0, 1.65, 0, 2.4, 2.5, 7);
-    kit.mk(body, '#dad6c0', 0, 1.31, 0, 2.44, .3, 7.04);
-    kit.mk(body, '#415d5c', 0, 2.15, 0, 2.44, .85, 6.6);
-    kit.mk(body, '#9b4736', 0, 2.8, 0, 2.42, .2, 7.01);
-    wheel(-1.12, 2.1, .48); wheel(1.12, 2.1, .48); wheel(-1.12, -2.1, .48); wheel(1.12, -2.1, .48);
-    kit.mk(body, '#ded7b3', 0, .65, 3.53, 2.15, .2, .08);
-  } else {
-    kit.mk(body, paint, 0, .67, 0, 1.8, .64, 3.6);
-    kit.mk(body, police ? '#43647a' : '#455955', 0, 1.13, -.12, 1.52, .61, 1.95);
-    kit.mk(body, paint, 0, 1.46, -.25, 1.57, .12, 1.35);
-    kit.mk(body, '#d7cba5', 0, .7, 1.82, 1.55, .15, .06);
-    kit.mk(body, '#913c2e', 0, .74, -1.82, 1.5, .12, .06);
-    wheel(-.84, 1.13, .35); wheel(.84, 1.13, .35); wheel(-.84, -1.13, .35); wheel(.84, -1.13, .35);
-  }
-  const wheelMesh = new T.Mesh(mergedGeometry(kit, wheelParts), kit.mc('#ffffff', { vertexColors: true })); wheelMesh.castShadow = true; body.add(wheelMesh); wheels.push(wheelMesh);
-  let lightBar: any = null;
+  const parts = vehicleParts(kind, police);
+  meshFromParts(kit, body, parts.body, `procedural-${kind}-body`);
+  const wheelMesh = meshFromParts(kit, body, parts.wheels, `procedural-${kind}-wheels`);
+  const wheels: any[] = [wheelMesh];
+  let lightBar: any = null, lightBarBlue: any = null;
   if (police) {
-    lightBar = kit.mk(body, '#d35643', -.34, 1.61, -.2, .55, .19, .3, 'box', { emissive: '#a92f21', emissiveIntensity: .7 });
-    kit.mk(body, '#558fa6', .34, 1.61, -.2, .55, .19, .3, 'box', { emissive: '#286b9b', emissiveIntensity: .7 });
+    lightBar = kit.mk(body, '#d35643', -.34, 1.61, -.2, .55, .19, .3, 'rounded', { emissive: '#a92f21', emissiveIntensity: .7 });
+    lightBarBlue = kit.mk(body, '#558fa6', .34, 1.61, -.2, .55, .19, .3, 'rounded', { emissive: '#286b9b', emissiveIntensity: .7 });
   }
-  return { root, body, wheels, lightBar };
+  return { root, body, wheels, lightBar, lightBarBlue };
 }
 
 export function trafficGeometry(kit: Kit, kind: VehicleKind) {
-  const d = VEHICLES[kind];
-  const parts: any[] = [
-    { color: d.color, x: 0, y: kind === 'bus' ? 1.45 : .6, z: 0, w: d.w, h: kind === 'bus' ? 2.3 : .65, d: d.l },
-    { color: kind === 'auto' ? '#d4ad43' : '#465b59', x: 0, y: kind === 'bus' ? 2.1 : 1.1, z: -.1, w: d.w * .87, h: kind === 'bus' ? .8 : .65, d: d.l * .6 },
-  ];
-  if (kind === 'bike') { parts[0].w = .4; parts[1].w = .35; }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ type: 'cylinder', color: '#303b39', x: sx * d.w * .45, y: .31, z: sz * d.l * .32, w: .31, h: .16, d: .31, rz: Math.PI / 2 });
-  return mergedGeometry(kit, parts);
+  const parts = vehicleParts(kind);
+  return mergedGeometry(kit, [...parts.body, ...parts.wheels]);
 }
 
 export function makeOfficer(kit: Kit) {
   const root = new kit.T.Group();
-  kit.mk(root, '#ac9d70', 0, 1.16, 0, .55, .64, .34);
-  kit.mk(root, '#b08a63', 0, 1.72, 0, .34, .4, .34);
-  kit.mk(root, '#65716b', 0, 1.96, 0, .39, .12, .4);
-  kit.mk(root, '#7a795b', -.16, .46, 0, .23, .88, .28);
-  kit.mk(root, '#7a795b', .16, .46, 0, .23, .88, .28);
-  kit.mk(root, '#ac9d70', -.34, 1.1, .17, .17, .5, .2);
-  kit.mk(root, '#ac9d70', .34, 1.23, .23, .17, .23, .5);
-  kit.mk(root, '#3d4641', .34, 1.3, .56, .12, .12, .4);
+  meshFromParts(kit, root, [
+    { type: 'rounded', color: '#ac9d70', x: 0, y: 1.16, z: 0, w: .58, h: .66, d: .36 },
+    { type: 'box', color: '#65716b', x: 0, y: .88, z: 0, w: .6, h: .1, d: .38 },
+    { type: 'box', color: '#d4c58e', x: -.14, y: 1.28, z: .19, w: .1, h: .12, d: .025 },
+    { type: 'box', color: '#3d4641', x: .2, y: .9, z: .2, w: .16, h: .22, d: .1 },
+    { type: 'smoothSphere', color: '#b08a63', x: 0, y: 1.72, z: 0, w: .34, h: .4, d: .34 },
+    { type: 'rounded', color: '#65716b', x: 0, y: 1.96, z: 0, w: .39, h: .12, d: .4 },
+    { type: 'box', color: '#4e5b55', x: 0, y: 1.9, z: .18, w: .32, h: .05, d: .12 },
+    { type: 'sphere', color: '#252b29', x: -.08, y: 1.75, z: .17, w: .03, h: .03, d: .02 },
+    { type: 'sphere', color: '#252b29', x: .08, y: 1.75, z: .17, w: .03, h: .03, d: .02 },
+    { type: 'rounded', color: '#7a795b', x: -.16, y: .46, z: 0, w: .23, h: .88, d: .28 },
+    { type: 'rounded', color: '#7a795b', x: .16, y: .46, z: 0, w: .23, h: .88, d: .28 },
+    { type: 'rounded', color: '#303a37', x: -.16, y: .06, z: .07, w: .25, h: .12, d: .38 },
+    { type: 'rounded', color: '#303a37', x: .16, y: .06, z: .07, w: .25, h: .12, d: .38 },
+    { type: 'tapered', color: '#ac9d70', x: -.36, y: 1.1, z: .17, w: .17, h: .5, d: .2, rz: -.15 },
+    { type: 'tapered', color: '#ac9d70', x: .36, y: 1.23, z: .23, w: .17, h: .5, d: .2, rz: .35 },
+    { type: 'smoothSphere', color: '#b08a63', x: -.4, y: .84, z: .2, w: .14, h: .14, d: .16 },
+    { type: 'smoothSphere', color: '#b08a63', x: .43, y: .98, z: .36, w: .14, h: .14, d: .16 },
+    { type: 'rounded', color: '#3d4641', x: .43, y: 1.3, z: .56, w: .12, h: .12, d: .4 },
+  ], 'procedural-police-officer');
   return root;
 }

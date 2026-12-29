@@ -3,22 +3,32 @@ import { ROAD, SHIRTS, hash, seeded } from './data';
 import type { Game } from './game';
 import type { Ped } from './types';
 
+const SKIN = ['#bc9671', '#a97155', '#d0a17d', '#8f5f45', '#c18e6c', '#9b6c50'];
+const PANTS = ['#56605b', '#354454', '#6b5d4d', '#485b68', '#5c554b', '#3f504b'];
+const HAIR = ['#2e302b', '#4b3528', '#1f2524', '#6b4c35', '#292b2a', '#51412f'];
+const SHOES = ['#ded9c4', '#303a37', '#8b8675', '#4b5148', '#c5b77e', '#303a37'];
+
 // ===== entities/peds =====
 export class Pedestrians {
-  g: Game; people: Ped[] = []; root: any; body: any; head: any; legs: any; dummy: any; color: any; rng: () => number;
+  g: Game; people: Ped[] = []; root: any; body: any; head: any; legs: any; arms: any; hair: any; shoes: any; dummy: any; color: any; rng: () => number;
   constructor(g: Game) {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.color = new T.Color(); this.rng = seeded(hash(g.city.name + 'people'));
     const count = g.city.tier === 'metro' ? 60 : g.city.tier === 'big' ? 30 : 12;
-    this.body = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#ffffff'), count);
-    this.head = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#bc9671'), count);
-    this.legs = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#56605b'), count * 2);
-    for (const mesh of [this.body, this.head, this.legs]) { mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.frustumCulled = false; this.root.add(mesh); }
+    this.body = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count);
+    this.head = new T.InstancedMesh(g.kit.geo('smoothSphere'), g.kit.mc('#ffffff'), count);
+    this.legs = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count * 2);
+    this.arms = new T.InstancedMesh(g.kit.geo('tapered'), g.kit.mc('#ffffff'), count * 2);
+    this.hair = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count);
+    this.shoes = new T.InstancedMesh(g.kit.geo('rounded'), g.kit.mc('#ffffff'), count * 2);
+    const meshes = [this.body, this.head, this.legs, this.arms, this.hair, this.shoes];
+    for (const mesh of meshes) { mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); }
     for (let i = 0; i < count; i++) {
       const p: Ped = { x: 0, z: 0, heading: 0, targetX: 0, targetZ: 0, hp: 30, panic: 0, down: -1, idle: 0, color: i % 6, phase: this.rng() * 10, dead: false, schedule: i % 3 };
       this.recycle(p, i < 8);
       if (i < 10) { p.homeX = undefined; p.homeZ = undefined; p.x = (i % 2 ? 1 : -1) * (6.2 + this.rng() * .6); p.z = 7 - Math.floor(i / 2) * 10 + this.rng() * 2; p.targetX = p.x; p.targetZ = p.z - 15; p.idle = i % 3 ? 0 : 6; }
       this.people.push(p);
     }
+    this.draw();
   }
   recycle(p: Ped, close = false) {
     const r = this.rng, player = this.g.position();
@@ -95,14 +105,24 @@ export class Pedestrians {
     const d = this.dummy;
     this.people.forEach((p, i) => {
       const fall = p.down >= 0 ? Math.min(1, p.down / .4) : 0, scale = p.down > 3 ? Math.max(0, (3.4 - p.down) / .4) : 1;
-      const y = 1.14 - fall * .85;
-      d.position.set(p.x, y, p.z); d.rotation.set(fall * Math.PI / 2, p.heading, 0); d.scale.set(.5 * scale, .67 * scale, .29 * scale); d.updateMatrix(); this.body.setMatrixAt(i, d.matrix); this.body.setColorAt(i, this.color.set(SHIRTS[p.color]).convertSRGBToLinear());
-      d.position.set(p.x, 1.7 - fall * 1.35, p.z + fall * .5); d.scale.set(.31 * scale, .38 * scale, .31 * scale); d.updateMatrix(); this.head.setMatrixAt(i, d.matrix);
+      const fallRotation = fall * Math.PI / 2, skin = SKIN[p.color], pants = PANTS[p.color], hair = HAIR[p.color], shoes = SHOES[p.color];
+      const set = (mesh: any, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx: number, color: string) => {
+        d.position.set(x, y, z); d.rotation.set(rx, p.heading, 0); d.scale.set(sx, sy, sz); d.updateMatrix();
+        mesh.setMatrixAt(index, d.matrix); mesh.setColorAt(index, this.color.set(color).convertSRGBToLinear());
+      };
+      set(this.body, i, p.x, 1.14 - fall * .85, p.z, .5 * scale, .67 * scale, .29 * scale, fallRotation, SHIRTS[p.color]);
+      const headY = 1.7 - fall * 1.35, headZ = p.z + fall * .5;
+      set(this.head, i, p.x, headY, headZ, .17 * scale, .2 * scale, .17 * scale, fallRotation, skin);
+      set(this.hair, i, p.x, headY + .16 * scale, headZ - .025 * scale, .36 * scale, .12 * scale, .35 * scale, fallRotation, hair);
       for (let j = 0; j < 2; j++) {
-        d.position.set(p.x + (j ? .13 : -.13), .47 - fall * .25, p.z - fall * .45); d.rotation.set(fall * Math.PI / 2 + (fall ? 0 : Math.sin(p.phase + j * Math.PI) * .22), p.heading, 0); d.scale.set(.21 * scale, .82 * scale, .25 * scale); d.updateMatrix(); this.legs.setMatrixAt(i * 2 + j, d.matrix);
+        const side = j ? 1 : -1, swing = fall ? 0 : Math.sin(p.phase + j * Math.PI) * .22;
+        set(this.legs, i * 2 + j, p.x + side * .13, .47 - fall * .25, p.z - fall * .45, .21 * scale, .82 * scale, .25 * scale, fallRotation + swing, pants);
+        set(this.arms, i * 2 + j, p.x + side * .32, 1.15 - fall * .7, p.z + fall * .1, .11 * scale, .55 * scale, .11 * scale, fallRotation - swing, skin);
+        set(this.shoes, i * 2 + j, p.x + side * .13, .08 - fall * .15, p.z + .08 - fall * .45, .25 * scale, .14 * scale, .4 * scale, fallRotation, shoes);
       }
     });
-    for (const mesh of [this.body, this.head, this.legs]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    const meshes = [this.body, this.head, this.legs, this.arms, this.hair, this.shoes];
+    for (const mesh of meshes) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
-  dispose() { this.root.parent?.remove(this.root); [this.body, this.head, this.legs].forEach(m => m.dispose?.()); }
+  dispose() { this.root.parent?.remove(this.root); [this.body, this.head, this.legs, this.arms, this.hair, this.shoes].forEach(m => m.dispose?.()); }
 }
