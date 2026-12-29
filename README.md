@@ -1,0 +1,44 @@
+# Bharat Open World
+
+An original, mobile-first Three.js sandbox. This is a playable Phase 7 prototype, not a recreation of any commercial game or a geographically exact street map.
+
+## Run
+
+- Development: `npm install` then `npm run dev`.
+- Build: `npm run build`.
+- Standalone game: open `dist/index.html` in a browser. App code and CSS are inline. An internet connection is needed to load the pinned Three.js r128 script from cdnjs.
+- The React entry point is `src/App.tsx`. Game systems live in `src/game/`, and the interface lives in `src/ui/`.
+
+No external images, fonts, music, or models are used. All city geometry, characters, vehicles, signs, effects, and sounds are procedural. City layouts are seeded by city name. The game starts in Mumbai, or the last selected city.
+
+## Play
+
+- WASD / arrows: move or drive. Drag the world to orbit. Mouse wheel adjusts camera distance.
+- Shift: sprint. Space: jump, or hold to handbrake in a vehicle.
+- E: enter or exit a parked vehicle. H: horn. M: 26-city India map. Escape: pause.
+- F / mouse click: fire. Q / right mouse button: hold to aim. R: reload.
+- 1 / 2 / 3: pistol / rifle / melee. Rifle starts locked.
+- Touch: use the left joystick and right action buttons. Camera drag and joystick accept independent pointers.
+
+## Developer Controls
+
+- G: give rifle. I: invincibility. K: test hospital respawn.
+- F3, backtick, or a short D tap: debug information. Hold D to strafe normally.
+- B while debug is open: give 50 armour. Shift + 1 through 5: set wanted level.
+- How To Play > Developer Shortcuts includes a touch-accessible combat test with a rifle, armour, and three wanted stars.
+
+## Verification
+
+`node scripts/verify.mjs` runs browser gameplay, menu, camera, and mobile-pointer checks. `node scripts/verify-systems.mjs` checks vehicle balance, traffic lights, combat occlusion, wanted rules, deterministic generation, and blocked browser APIs. Screenshots and reports are saved in `artifacts/`.
+
+Mobile layouts and simultaneous touch pointers are tested in Chromium emulation. Actual Android/iPhone Safari frame rate, device audio, vibration, and safe-area rendering still require physical-device testing. The Smooth graphics option reduces rendering resolution and disables shadows.
+
+## Five-Point Phone Checklist
+
+1. Fire the pistol at a pedestrian: tracers and a brief hit marker appear, and a character at zero HP falls without gore.
+2. Give the rifle using Developer Shortcuts: holding Fire repeats shots, and holding Aim tightens the camera.
+3. At three wanted stars, approach an officer: gunfire flashes the screen red and armour absorbs half the damage.
+4. Test zero HP: the screen fades out, the hospital message appears, and the player returns on foot with full health and no stars.
+5. Enter a vehicle: combat buttons hide, firing is blocked, and driving and firefights remain smooth with police nearby.
+
+Missions, shops, cash, pickups, a minimap, and shooting from vehicles are intentionally not included in this phase.
