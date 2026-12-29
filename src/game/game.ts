@@ -1,3 +1,4 @@
+import { Activities } from './activities';
 import { Actors } from './actors';
 import { GameAudio } from './audio';
 import { CityWorld } from './city';
@@ -17,7 +18,7 @@ import { Wanted } from './wanted';
 // ===== main =====
 export class Game {
   T: any; kit: Kit; scene: any; camera: any; renderer: any; sun: any; sky: any; cameraTarget: any; cameraDesired: any; cameraPivot: any; cameraDirection: any; cameraProbe: any; cameraBox: any; cameraHit: any;
-  host: HTMLElement; callbacks: GameCallbacks; city: City; world!: CityWorld; actors!: Actors; traffic!: Traffic; peds!: Pedestrians; police!: Police; combat!: Combat; effects!: Effects; wanted!: Wanted; planarReflection: any; pipeline: any;
+  host: HTMLElement; callbacks: GameCallbacks; city: City; world!: CityWorld; actors!: Actors; traffic!: Traffic; peds!: Pedestrians; police!: Police; combat!: Combat; effects!: Effects; wanted!: Wanted; activities!: Activities; planarReflection: any; pipeline: any;
   audio = new GameAudio(); events = new Events();
   input: InputState = { keys: new Set(), joystick: { x: 0, z: 0 }, held: new Set(), yaw: .23, dragging: false };
   paused = false; debug = false; time = 0; zoom = 0; cameraManualAt = 0; fps = 60; frameID = 0; lastTime = 0; lastSnapshot = -1; frames = 0; fpsTime = 0; destroyed = false; needsRender = true; booted = false;
@@ -82,9 +83,9 @@ export class Game {
   }
   createCity(city: City) {
     const prior = this.combat ? { hasRifle: this.combat.hasRifle, ammo: this.combat.ammo, weapon: this.combat.weapon } : null;
-    if (this.world) { this.actors.dispose(); this.traffic.dispose(); this.peds.dispose(); this.police.dispose(); this.effects.dispose(); this.world.dispose(); this.events = new Events(); }
+    if (this.world) { this.activities.dispose(); this.actors.dispose(); this.traffic.dispose(); this.peds.dispose(); this.police.dispose(); this.effects.dispose(); this.world.dispose(); this.events = new Events(); }
     this.city = city; this.world = new CityWorld(this.kit, this.scene, city); this.effects = new Effects(this.kit, this.scene); this.wanted = new Wanted(this);
-    this.actors = new Actors(this); this.traffic = new Traffic(this); this.peds = new Pedestrians(this); this.police = new Police(this); this.combat = new Combat(this);
+    this.actors = new Actors(this); this.traffic = new Traffic(this); this.peds = new Pedestrians(this); this.police = new Police(this); this.combat = new Combat(this); this.activities = new Activities(this);
     this.renderer.shadowMap.needsUpdate = true;
     if (prior) Object.assign(this.combat, prior);
     this.input.yaw = .23; this.input.keys.clear(); this.input.held.clear(); this.input.joystick = { x: 0, z: 0 }; this.zoom = 0;
@@ -96,6 +97,10 @@ export class Game {
     return { x: clamp(this.input.joystick.x + (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), -1, 1), z: clamp(this.input.joystick.z + (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0), -1, 1) };
   }
   position() { return this.actors.current || this.actors.player; }
+  interact() {
+    if (this.actors.current || this.actors.nearest()) { this.actors.enterExit(); return; }
+    if (!this.activities.interact()) this.actors.enterExit();
+  }
   velocity() { const p = this.position(); return { x: p.vx, z: p.vz }; }
   setPaused(value: boolean) { this.paused = value; this.needsRender = true; this.input.keys.clear(); this.input.held.clear(); this.input.joystick = { x: 0, z: 0 }; if (value) this.audio.updateSiren(this.time, false); this.publish(); }
   notify(message: string, kind = 'info') { this.message = message; this.messageKind = kind; this.messageUntil = this.time + (kind === 'welcome' ? 12 : 4.5); }
@@ -142,14 +147,14 @@ export class Game {
     this.frameID = requestAnimationFrame(this.frame);
   };
   tick(dt: number) {
-    this.time += dt; this.actors.update(dt); this.traffic.update(dt); this.peds.update(dt); this.police.update(dt); this.wanted.update(dt); this.combat.update(dt); this.effects.update(dt); this.world.update(this.time, this.position()); this.followCamera(dt);
+    this.time += dt; this.actors.update(dt); this.activities.update(this.time); this.traffic.update(dt); this.peds.update(dt); this.police.update(dt); this.wanted.update(dt); this.combat.update(dt); this.effects.update(dt); this.world.update(this.time, this.position()); this.followCamera(dt);
     if (this.time > this.messageUntil) this.message = '';
   }
   publish() {
     if (!this.combat || !this.booted) return;
-    const c = this.combat, v = this.actors.current, ammo = c.ammo[c.weapon], p = this.position();
+    const c = this.combat, v = this.actors.current, ammo = c.ammo[c.weapon], p = this.position(), nearestVehicle = !v ? this.actors.nearest() : null;
     const minute = 17 * 60 + 42 + Math.floor(this.time / 8), clock = `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-    const snapshot: Snapshot = { ready: true, city: this.city, district: this.world.getDistrict(p.x, p.z), health: c.health, armour: c.armour, weapon: c.weapon, magazine: ammo.magazine, reserve: ammo.reserve, reloading: c.reloadingUntil > 0, hasRifle: c.hasRifle, vehicle: v?.kind || null, vehicleHP: v ? v.hp / VEHICLES[v.kind].maxHP * 100 : 100, speed: v ? Math.round(v.speed * 3.5) : 0, stars: this.wanted.stars, heat: this.wanted.heat, escaping: this.wanted.escaping, message: this.message, messageKind: this.messageKind, hitMarker: c.marker, damageFlash: c.flash, death: c.deathOpacity(), dead: c.dead, fps: this.fps, calls: this.renderer.info.render.calls, debug: this.debug, invincible: c.invincible, traffic: this.traffic.cars.length, peds: this.peds.people.length, police: this.police.units.filter(u => u.active).length, nearest: !v ? this.actors.nearest()?.kind || '' : '', aim: c.aiming, clock, audio: this.audio.enabled, paused: this.paused, bearing: ((-this.input.yaw * 180 / Math.PI) % 360 + 360) % 360 };
+    const snapshot: Snapshot = { ready: true, city: this.city, district: this.world.getDistrict(p.x, p.z), health: c.health, armour: c.armour, weapon: c.weapon, magazine: ammo.magazine, reserve: ammo.reserve, reloading: c.reloadingUntil > 0, hasRifle: c.hasRifle, vehicle: v?.kind || null, vehicleHP: v ? v.hp / VEHICLES[v.kind].maxHP * 100 : 100, speed: v ? Math.round(v.speed * 3.5) : 0, stars: this.wanted.stars, heat: this.wanted.heat, escaping: this.wanted.escaping, message: this.message, messageKind: this.messageKind, hitMarker: c.marker, damageFlash: c.flash, death: c.deathOpacity(), dead: c.dead, fps: this.fps, calls: this.renderer.info.render.calls, debug: this.debug, invincible: c.invincible, traffic: this.traffic.cars.length, peds: this.peds.people.length, police: this.police.units.filter(u => u.active).length, nearest: nearestVehicle?.kind || '', aim: c.aiming, clock, audio: this.audio.enabled, paused: this.paused, bearing: ((-this.input.yaw * 180 / Math.PI) % 360 + 360) % 360, cash: this.activities.cash, fitness: this.activities.fitness, chips: this.activities.chips, properties: [...this.activities.properties], activity: !nearestVehicle && this.activities.nearby ? { kind: this.activities.nearby.kind, name: this.activities.nearby.name } : null };
     this.callbacks.update(snapshot);
   }
   configureShadows(quality: string) {
@@ -182,7 +187,7 @@ export class Game {
   }
   dispose() {
     this.destroyed = true; cancelAnimationFrame(this.frameID); this.cleanupInput(); this.observer.disconnect(); document.removeEventListener('visibilitychange', this.boundVisibility);
-    this.actors.dispose(); this.traffic.dispose(); this.peds.dispose(); this.police.dispose(); this.effects.dispose(); this.world.dispose(); this.audio.dispose();
+    this.activities.dispose(); this.actors.dispose(); this.traffic.dispose(); this.peds.dispose(); this.police.dispose(); this.effects.dispose(); this.world.dispose(); this.audio.dispose();
     this.sky.geometry.dispose(); this.sky.material.dispose();
     this.planarReflection?.parent?.remove(this.planarReflection); this.planarReflection?.geometry.dispose(); this.planarReflection?.material.dispose(); this.planarReflection?.getRenderTarget().dispose();
     this.pipeline?.dispose(); this.kit.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); if (window.bharat === this) window.bharat = null;

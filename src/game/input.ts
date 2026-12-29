@@ -37,7 +37,7 @@ export function installInput(g: Game, canvas: HTMLCanvasElement) {
     if (e.code === 'KeyF') { g.combat.fire(); g.combat.fireLatch = true; }
     if (e.code === 'KeyQ' && !g.actors.current) g.combat.aiming = true;
     if (e.code === 'Space' && !g.actors.current) g.actors.jump();
-    if (e.code === 'KeyE') g.actors.enterExit();
+    if (e.code === 'KeyE') g.interact();
     if (e.code === 'KeyH') g.audio.horn();
     if (e.code === 'KeyR') g.combat.reload();
     if (e.code === 'KeyG') g.combat.giveRifle();

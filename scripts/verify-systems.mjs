@@ -114,13 +114,13 @@ await test('Advanced PBR, HDRI, reflection and post-processing respect quality',
   const data = await page.evaluate(() => {
     const g = window.bharat, paint = g.kit.mc('#ffffff', { vertexColors: true, pbr: 'paint' }), terrain = g.kit.mc('#ffffff', { pbr: 'terrain' }), hdri = g.kit.environment;
     g.setQuality('high'); g.renderFrame(.016);
-    const high = { fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible, glError: g.renderer.getContext().getError() };
+    const high = { bloom: g.pipeline.bloomPass.enabled, fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible, srgb: g.pipeline.composer.renderTarget1.texture.encoding === g.T.sRGBEncoding, glError: g.renderer.getContext().getError() };
     g.setQuality('low'); g.renderFrame(.016);
-    const low = { fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible };
+    const low = { bloom: g.pipeline.bloomPass.enabled, fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible };
     g.setQuality('balanced'); g.renderFrame(.016);
     return { physical: paint.isMeshPhysicalMaterial === true, clearcoat: paint.clearcoat, paintRoughness: !!paint.roughnessMap, displacement: !!terrain.displacementMap, terrainRoughness: !!terrain.roughnessMap, hdri: hdri?.isTexture === true && hdri?.type === g.T.FloatType, high, low };
   });
-  assert(data.physical && data.clearcoat > 0 && data.paintRoughness); assert(data.displacement && data.terrainRoughness); assert(data.hdri); assert(data.high.fog && data.high.dof && data.high.reflection && data.high.glError === 0); assert(!data.low.fog && !data.low.dof && !data.low.reflection);
+  assert(data.physical && data.clearcoat > 0 && data.paintRoughness); assert(data.displacement && data.terrainRoughness); assert(data.hdri); assert(data.high.bloom && data.high.fog && data.high.dof && data.high.reflection && data.high.srgb && data.high.glError === 0); assert(!data.low.bloom && !data.low.fog && !data.low.dof && !data.low.reflection);
 });
 await page.close();
 

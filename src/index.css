@@ -2,6 +2,7 @@
 @import "./styles/hud.css";
 @import "./styles/controls.css";
 @import "./styles/menus.css";
+@import "./styles/activities.css";
 @import "./styles/map.css";
 
 :root { font-family: Arial, Helvetica, sans-serif; color: #f8f5e9; background: #172020; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; --orange: #f1a16e; --muted: #a6ada5; --paper: #f8f5e9; --edge: 32px; --header: 76px; --bottom: 42px; }
