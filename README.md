@@ -6,7 +6,7 @@ An original, mobile-first Three.js sandbox. This is a playable Phase 8 prototype
 
 - Development: `npm install` then `npm run dev`.
 - Build: `npm run build`.
-- Standalone game: open `dist/index.html` in a browser. App code and CSS are inline. An internet connection is needed to load the pinned Three.js r128 script from cdnjs.
+- Standalone game: open `dist/index.html` in a browser. App code, CSS, and the pinned Three.js r128 engine are bundled locally; no CDN connection is needed.
 - The React entry point is `src/App.tsx`. Game systems live in `src/game/`, and the interface lives in `src/ui/`.
 
 No external images, fonts, music, or models are used. All city geometry, characters, vehicles, signs, effects, and sounds are procedural. City layouts are seeded by city name. The game starts in Mumbai, or the last selected city.

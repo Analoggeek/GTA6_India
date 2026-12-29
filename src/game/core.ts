@@ -1,16 +1,12 @@
+import * as THREE from 'three';
 import type { Block } from './types';
 
 declare global { interface Window { THREE: any; webkitAudioContext: typeof AudioContext; bharat: any; } }
 let threePromise: Promise<any> | null = null;
 export function loadThree(): Promise<any> {
-  if (window.THREE) return Promise.resolve(window.THREE);
-  if (!threePromise) threePromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-    script.onload = () => resolve(window.THREE);
-    script.onerror = () => { threePromise = null; reject(new Error('Could not load the 3D engine. Check your connection and retry.')); };
-    document.head.appendChild(script);
-  });
+  // Bundle the pinned engine with the app so previews do not depend on a CDN.
+  const globalThree = typeof window !== 'undefined' ? window.THREE : null;
+  if (!threePromise) threePromise = Promise.resolve(globalThree || THREE);
   return threePromise;
 }
 
