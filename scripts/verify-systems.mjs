@@ -94,6 +94,18 @@ await test('Emissive materials and particle bursts use pooled animated resources
   });
   assert(data.emissiveMaterials > 0 && data.emissiveMeshes > 0); assert.equal(data.trafficLights, 4); assert(data.bulbIntensity > 1); assert(data.policeMaterials); assert(data.burstAlive > 0 && data.moved); assert.equal(data.sparkCapacity, 10); assert.equal(data.smokeCapacity, 30); assert.equal(data.tracerCapacity, 20); assert(data.additive);
 });
+await test('Advanced PBR, HDRI, reflection and post-processing respect quality', async () => {
+  const data = await page.evaluate(() => {
+    const g = window.bharat, paint = g.kit.mc('#ffffff', { vertexColors: true, pbr: 'paint' }), terrain = g.kit.mc('#ffffff', { pbr: 'terrain' }), hdri = g.kit.environment;
+    g.setQuality('high'); g.renderFrame(.016);
+    const high = { fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible, glError: g.renderer.getContext().getError() };
+    g.setQuality('low'); g.renderFrame(.016);
+    const low = { fog: g.pipeline.fogPass.enabled, dof: g.pipeline.dofPass.enabled, reflection: g.planarReflection.visible };
+    g.setQuality('balanced'); g.renderFrame(.016);
+    return { physical: paint.isMeshPhysicalMaterial === true, clearcoat: paint.clearcoat, paintRoughness: !!paint.roughnessMap, displacement: !!terrain.displacementMap, terrainRoughness: !!terrain.roughnessMap, hdri: hdri?.isTexture === true && hdri?.type === g.T.FloatType, high, low };
+  });
+  assert(data.physical && data.clearcoat > 0 && data.paintRoughness); assert(data.displacement && data.terrainRoughness); assert(data.hdri); assert(data.high.fog && data.high.dof && data.high.reflection && data.high.glError === 0); assert(!data.low.fog && !data.low.dof && !data.low.reflection);
+});
 await page.close();
 
 await test('Blocked storage, audio, and canvas textures fail safely', async () => {
