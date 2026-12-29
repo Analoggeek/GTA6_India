@@ -1,5 +1,6 @@
 import { solve } from './core';
 import { VEHICLES, angleLerp, clamp, hash, pickVehicle, seeded } from './data';
+import { INDIAN_CAR_KINDS } from './indianCars';
 import { makePlayer, makeVehicle } from './models';
 import type { Game } from './game';
 import type { Point, Vehicle } from './types';
@@ -16,7 +17,7 @@ export class Actors {
     for (let i = 0; i < count; i++) {
       let position = i === 0 ? { x: 4.7, z: 10.8 } : g.world.roadPoint(rng);
       if (i === 1) position = { x: -4.3, z: 24 };
-      const kind = i === 0 ? 'auto' : i === 1 ? 'car' : pickVehicle(rng()), def = VEHICLES[kind];
+      const kind = i === 0 ? 'auto' : i === 1 ? 'car' : i < 2 + INDIAN_CAR_KINDS.length ? INDIAN_CAR_KINDS[i - 2] : pickVehicle(rng()), def = VEHICLES[kind];
       const radius = kind === 'bus' ? 2.9 : kind === 'bike' ? .65 : kind === 'auto' ? 1.15 : 1.65;
       const adjusted = { ...position }; solve(adjusted, radius, g.world.blocks, def.h + .5);
       if (Math.hypot(adjusted.x - position.x, adjusted.z - position.z) > .2 || this.vehicles.some(v => Math.hypot(v.x - position.x, v.z - position.z) < v.radius + radius + 1)) continue;

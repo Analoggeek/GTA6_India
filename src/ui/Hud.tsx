@@ -27,7 +27,7 @@ export const Hud = memo(function Hud({ state: s, onEnter, onReload, onHelp }: Pr
     {!s.vehicle && <div className={`crosshair ${s.aim ? 'aimed' : ''}`} aria-hidden="true"><i/><i/><i/><i/><b/>{s.hitMarker > 0 && <span className="hit-marker">&#215;</span>}</div>}
 
     <section className="vitals-hud" aria-label="Player health and armour">
-      <div className="player-mode"><span className="orange-dash"/>{s.vehicle ? VEHICLES[s.vehicle].name.toUpperCase() : 'ON FOOT'}<span className="mode-detail">{s.vehicle ? 'DRIVING' : 'EXPLORING'}</span></div>
+      <div className="player-mode"><span className="orange-dash"/>{s.vehicle ? <span className="vehicle-title">{VEHICLES[s.vehicle].name.toUpperCase()}</span> : 'ON FOOT'}<span className="mode-detail">{s.vehicle ? 'DRIVING' : 'EXPLORING'}</span></div>
       <div className="vital-line health-line"><Icon name="heart" size={15}/><div className="vital-track"><span style={{ width: `${s.health}%` }}/></div><b>{Math.ceil(s.health)}</b></div>
       <div className="vital-line armour-line"><Icon name="shield" size={14}/><div className="vital-track"><span style={{ width: `${s.armour * 2}%` }}/></div><b>{Math.ceil(s.armour)}</b></div>
     </section>

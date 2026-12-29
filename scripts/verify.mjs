@@ -60,6 +60,20 @@ await test('Nearest parked vehicle can be entered and driven; firing is blocked'
   assert(await page.evaluate(() => window.bharat.actors.current.speed) > 6);
   await page.keyboard.press('e'); await page.evaluate(() => window.advance(.05)); assert.equal(await page.evaluate(() => window.bharat.actors.current), null);
 });
+await test('A popular Indian car can be entered and driven', async () => {
+  const kind = await page.evaluate(() => {
+    const g = window.bharat, popular = ['swift', 'baleno', 'alto', 'nexon', 'creta', 'thar', 'city', 'innova'];
+    const vehicle = g.actors.vehicles.find(v => popular.includes(v.kind));
+    if (!vehicle) return null;
+    g.actors.current = null; g.actors.respawn({ x: vehicle.x, z: vehicle.z + 1 }); g.publish(); return vehicle.kind;
+  });
+  assert(kind, 'No popular Indian car was parked');
+  await page.getByRole('button', { name: 'Enter nearest vehicle' }).click();
+  assert.equal(await page.evaluate(() => window.bharat.actors.current?.kind), kind);
+  await page.keyboard.down('w'); await page.evaluate(() => window.advance(.6)); await page.keyboard.up('w');
+  assert(await page.evaluate(() => window.bharat.actors.current?.speed || 0) > 1);
+  await page.keyboard.press('e');
+});
 await test('Pistol ray hits a pedestrian, shows a hit marker and emits a kill', async () => {
   const first = await page.evaluate(() => {
     const g = window.bharat; g.actors.respawn({ x: 0, z: 10 }); g.input.yaw = 0; g.wanted.clear(); g.police.clear();

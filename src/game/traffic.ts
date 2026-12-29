@@ -1,5 +1,5 @@
 import { solve } from './core';
-import { ROAD, VEHICLES, angleLerp, hash, lerp, pickVehicle, seeded } from './data';
+import { ROAD, VEHICLES, VEHICLE_KINDS, angleLerp, hash, lerp, pickVehicle, seeded } from './data';
 import { trafficGeometry, trafficLightGeometry } from './models';
 import type { Game } from './game';
 import type { TrafficCar, VehicleKind } from './types';
@@ -52,7 +52,7 @@ export class Traffic {
   constructor(g: Game) {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.rng = seeded(hash(g.city.name + 'traffic'));
     const count = g.city.tier === 'metro' ? 40 : g.city.tier === 'big' ? 20 : 8;
-    for (const kind of ['car', 'auto', 'bike', 'bus'] as VehicleKind[]) {
+    for (const kind of VEHICLE_KINDS) {
       const mesh = new T.InstancedMesh(trafficGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true, pbr: 'paint' }), count);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); this.meshes.set(kind, mesh);
       const lights = new T.InstancedMesh(trafficLightGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true, pbr: 'emissive', emissive: '#ffffff', emissiveIntensity: 1.35 }), count);
@@ -133,7 +133,7 @@ export class Traffic {
     car.target.x = center.x + d.x * ROAD + d.z * 1.5; car.target.z = center.z + d.z * ROAD - d.x * 1.5;
   }
   draw() {
-    const counts: Record<VehicleKind, number> = { car: 0, auto: 0, bike: 0, bus: 0 }, d = this.dummy;
+    const counts = Object.fromEntries(VEHICLE_KINDS.map(kind => [kind, 0])) as Record<VehicleKind, number>, d = this.dummy;
     for (const car of this.cars) {
       const kind = car.kind, index = counts[kind]++;
       d.position.set(car.x, 0, car.z); d.rotation.set(0, car.heading, 0); d.scale.setScalar(1); d.updateMatrix();

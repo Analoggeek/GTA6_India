@@ -1,7 +1,9 @@
 export type City = { name: string; state: string; lat: number; lon: number; tier: 'metro' | 'big' | 'small'; district: string; color: string; tagline: string };
 export type Point = { x: number; z: number };
 export type Block = { x: number; z: number; w: number; d: number; h: number; minY?: number };
-export type VehicleKind = 'car' | 'auto' | 'bike' | 'bus';
+export type IndianCarKind = 'swift' | 'baleno' | 'alto' | 'nexon' | 'creta' | 'thar' | 'city' | 'innova';
+export type VehicleKind = 'car' | 'auto' | 'bike' | 'bus' | IndianCarKind;
+export type VehicleDefinition = { name: string; brand?: string; w: number; h: number; l: number; color: string; maxSpeed: number; accel: number; brake: number; reverse: number; grip: number; turnRate: number; mass: number; maxHP: number; distance: number; height: number };
 export type WeaponKind = 'pistol' | 'rifle' | 'melee';
 export type Overlay = 'map' | 'pause' | 'help' | 'settings' | null;
 export type Vehicle = { kind: VehicleKind; group: any; body: any; x: number; z: number; heading: number; vx: number; vz: number; hp: number; radius: number; speed: number; active: boolean; wheels: any[]; seed: number; damagedAt: number; destroyedAt: number };
