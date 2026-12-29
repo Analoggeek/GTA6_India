@@ -1,4 +1,5 @@
-import type { City, VehicleKind, WeaponKind } from './types';
+import { INDIAN_CAR_DEFINITIONS, INDIAN_CAR_KINDS } from './indianCars';
+import type { City, VehicleDefinition, VehicleKind, WeaponKind } from './types';
 
 // ===== world/cities =====
 export const CITIES: City[] = [
@@ -31,12 +32,15 @@ export const CITIES: City[] = [
 ];
 
 // ===== entities/vehicle =====
-export const VEHICLES: Record<VehicleKind, { name: string; w: number; h: number; l: number; color: string; maxSpeed: number; accel: number; brake: number; reverse: number; grip: number; turnRate: number; mass: number; maxHP: number; distance: number; height: number }> = {
+export const VEHICLES: Record<VehicleKind, VehicleDefinition> = {
   car: { name: 'City Cruiser', w: 1.8, h: .7, l: 3.6, color: '#ba503c', maxSpeed: 30, accel: 12, brake: 22, reverse: 8, grip: .9, turnRate: 1.8, mass: 1, maxHP: 100, distance: 9, height: 4 },
   auto: { name: 'Auto Rickshaw', w: 1.4, h: 1.2, l: 2.4, color: '#3e8057', maxSpeed: 18, accel: 8, brake: 18, reverse: 8, grip: .7, turnRate: 2.4, mass: .8, maxHP: 80, distance: 7, height: 3.5 },
   bike: { name: 'Street Runner', w: .5, h: .9, l: 2, color: '#35414b', maxSpeed: 35, accel: 17, brake: 26, reverse: 8, grip: .95, turnRate: 2.8, mass: .4, maxHP: 45, distance: 6, height: 3 },
   bus: { name: 'City Bus', w: 2.4, h: 2.8, l: 7, color: '#a64332', maxSpeed: 20, accel: 5, brake: 13, reverse: 8, grip: .8, turnRate: 1, mass: 4, maxHP: 300, distance: 13, height: 6 },
+  ...INDIAN_CAR_DEFINITIONS,
 };
+
+export const VEHICLE_KINDS: VehicleKind[] = ['car', ...INDIAN_CAR_KINDS, 'auto', 'bike', 'bus'];
 
 // ===== systems/combat =====
 export const WEAPONS: Record<WeaponKind, { name: string; damage: number; range: number; rate: number; magazine: number; reserve: number; spread: number }> = {
@@ -54,7 +58,14 @@ export function seeded(seed: number) { return () => { seed |= 0; seed = seed + 0
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function angleLerp(a: number, b: number, t: number) { return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t; }
-export function pickVehicle(n: number): VehicleKind { return n < .5 ? 'car' : n < .75 ? 'auto' : n < .9 ? 'bike' : 'bus'; }
+export function pickVehicle(n: number): VehicleKind {
+  if (n < .28) return 'car';
+  if (n < .72) {
+    const index = Math.min(INDIAN_CAR_KINDS.length - 1, Math.floor((n - .28) / .44 * INDIAN_CAR_KINDS.length));
+    return INDIAN_CAR_KINDS[index];
+  }
+  return n < .87 ? 'auto' : n < .95 ? 'bike' : 'bus';
+}
 
 // ===== systems/save =====
 let memory: Record<string, unknown> = {};

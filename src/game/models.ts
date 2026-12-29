@@ -1,6 +1,6 @@
 import { Kit } from './core';
 import { VEHICLES } from './data';
-import type { VehicleKind } from './types';
+import type { IndianCarKind, VehicleKind } from './types';
 
 export type ModelPart = {
   type?: string; color: string; x: number; y: number; z: number;
@@ -115,6 +115,63 @@ export function mergedGeometry(kit: Kit, parts: ModelPart[]) {
   geometry.computeBoundingSphere(); return geometry;
 }
 
+type IndianCarProfile = {
+  baseY: number; baseH: number; hoodY: number; hoodH: number;
+  cabinY: number; cabinH: number; cabinD: number; cabinZ: number;
+  roofY: number; roofW: number; roofD: number; wheelR: number; wheelZ: number;
+  roofRails?: boolean; roundLights?: boolean;
+};
+
+const INDIAN_CAR_PROFILES: Record<IndianCarKind, IndianCarProfile> = {
+  swift: { baseY: .58, baseH: .50, hoodY: .83, hoodH: .18, cabinY: 1.10, cabinH: .43, cabinD: 1.55, cabinZ: -.18, roofY: 1.36, roofW: 1.38, roofD: 1.25, wheelR: .32, wheelZ: 1.12 },
+  baleno: { baseY: .60, baseH: .52, hoodY: .87, hoodH: .18, cabinY: 1.14, cabinH: .46, cabinD: 1.75, cabinZ: -.20, roofY: 1.43, roofW: 1.43, roofD: 1.42, wheelR: .33, wheelZ: 1.22 },
+  alto: { baseY: .58, baseH: .52, hoodY: .84, hoodH: .18, cabinY: 1.16, cabinH: .52, cabinD: 1.45, cabinZ: -.20, roofY: 1.47, roofW: 1.28, roofD: 1.18, wheelR: .30, wheelZ: 1.02, roundLights: true },
+  nexon: { baseY: .70, baseH: .62, hoodY: 1, hoodH: .22, cabinY: 1.35, cabinH: .56, cabinD: 1.85, cabinZ: -.22, roofY: 1.68, roofW: 1.52, roofD: 1.50, wheelR: .36, wheelZ: 1.25, roofRails: true },
+  creta: { baseY: .72, baseH: .64, hoodY: 1.04, hoodH: .23, cabinY: 1.40, cabinH: .58, cabinD: 2, cabinZ: -.25, roofY: 1.73, roofW: 1.58, roofD: 1.62, wheelR: .37, wheelZ: 1.34, roofRails: true },
+  thar: { baseY: .76, baseH: .68, hoodY: 1.10, hoodH: .24, cabinY: 1.47, cabinH: .66, cabinD: 1.65, cabinZ: -.25, roofY: 1.86, roofW: 1.58, roofD: 1.35, wheelR: .39, wheelZ: 1.18 },
+  city: { baseY: .60, baseH: .50, hoodY: .86, hoodH: .18, cabinY: 1.13, cabinH: .43, cabinD: 1.85, cabinZ: -.28, roofY: 1.40, roofW: 1.43, roofD: 1.45, wheelR: .33, wheelZ: 1.30 },
+  innova: { baseY: .72, baseH: .66, hoodY: 1.02, hoodH: .22, cabinY: 1.42, cabinH: .70, cabinD: 2.45, cabinZ: -.30, roofY: 1.82, roofW: 1.62, roofD: 2.05, wheelR: .36, wheelZ: 1.45, roofRails: true },
+};
+
+// Original low-poly interpretations of popular Indian cars. The shared
+// builder keeps geometry cheap while each profile changes the silhouette.
+function indianCarParts(kind: IndianCarKind, paint: string, body: ModelPart[], wheel: (x: number, z: number, r: number) => void) {
+  const d = VEHICLES[kind], p = INDIAN_CAR_PROFILES[kind], w = d.w, l = d.l;
+  const glass = kind === 'thar' ? '#263c40' : '#455955', accent = '#343d3a';
+  const roof = kind === 'baleno' || kind === 'thar' ? '#30352f' : paint;
+  const frontZ = p.cabinZ + p.cabinD / 2, rearZ = p.cabinZ - p.cabinD / 2;
+  body.push(
+    { type: 'rounded', color: paint, x: 0, y: p.baseY, z: 0, w, h: p.baseH, d: l * .88 },
+    { type: 'box', color: accent, x: 0, y: p.baseY - p.baseH * .42, z: 0, w: w * 1.01, h: .12, d: l * .86 },
+    { type: 'rounded', color: paint, x: 0, y: p.hoodY, z: l * .27, w: w * .91, h: p.hoodH, d: l * .30 },
+    { type: 'rounded', color: glass, x: 0, y: p.cabinY, z: p.cabinZ, w: w * .80, h: p.cabinH, d: p.cabinD },
+    { type: 'rounded', color: roof, x: 0, y: p.roofY, z: p.cabinZ - .04, w: p.roofW, h: .11, d: p.roofD },
+    { type: 'box', color: paint, x: 0, y: p.roofY - .07, z: frontZ, w: w * .78, h: .07, d: .08 },
+    { type: 'box', color: paint, x: 0, y: p.roofY - .07, z: rearZ, w: w * .78, h: .07, d: .08 },
+    { type: 'box', color: accent, x: 0, y: p.baseY - .12, z: l * .46, w: w * .96, h: .16, d: .10 },
+    { type: 'box', color: accent, x: 0, y: p.baseY - .10, z: -l * .46, w: w * .96, h: .15, d: .10 },
+    { type: 'box', color: '#293b3d', x: 0, y: p.hoodY - .10, z: l * .495, w: w * .42, h: .14, d: .04 },
+    { type: 'box', color: '#d7cba5', x: 0, y: p.baseY - .08, z: l * .505, w: w * .38, h: .10, d: .035 },
+  );
+  for (const side of [-1, 1]) {
+    body.push(
+      { type: 'box', color: paint, x: side * w * .41, y: p.cabinY, z: p.cabinZ, w: .08, h: p.cabinH, d: p.cabinD },
+      { type: 'box', color: paint, x: side * w * .38, y: p.cabinY, z: frontZ, w: .07, h: p.cabinH, d: .07 },
+      { type: 'box', color: paint, x: side * w * .38, y: p.cabinY, z: rearZ, w: .07, h: p.cabinH, d: .07 },
+      { type: 'rounded', color: paint, x: side * (w * .5 + .07), y: p.cabinY - .18, z: l * .12, w: .18, h: .13, d: .26 },
+      { type: 'box', color: '#c5b77e', x: side * (w * .5 + .01), y: p.baseY + .25, z: p.cabinZ, w: .035, h: .045, d: .22 },
+      { type: p.roundLights ? 'smoothSphere' : 'box', color: '#f1dfa4', x: side * w * .30, y: p.hoodY - .04, z: l * .505, w: .30, h: .15, d: .06 },
+      { type: 'box', color: '#a83e35', x: side * w * .30, y: p.baseY + .10, z: -l * .505, w: .30, h: .14, d: .06 },
+    );
+    if (p.roofRails) body.push({ type: 'box', color: '#4b5148', x: side * w * .32, y: p.roofY + .13, z: p.cabinZ, w: .05, h: .08, d: p.roofD * .78 });
+  }
+  if (kind === 'city') body.push({ type: 'rounded', color: paint, x: 0, y: p.hoodY - .02, z: -l * .36, w: w * .88, h: .16, d: l * .20 });
+  if (kind === 'innova') for (const side of [-1, 1]) body.push({ type: 'box', color: accent, x: side * (w * .5 + .005), y: p.baseY + .22, z: -.2, w: .03, h: .34, d: .06 });
+  const wheelX = w / 2 - .02;
+  wheel(-wheelX, p.wheelZ, p.wheelR); wheel(wheelX, p.wheelZ, p.wheelR);
+  wheel(-wheelX, -p.wheelZ, p.wheelR); wheel(wheelX, -p.wheelZ, p.wheelR);
+}
+
 function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
   const d = VEHICLES[kind], paint = police ? '#d8ded6' : d.color;
   const body: ModelPart[] = [], wheels: ModelPart[] = [], rims: ModelPart[] = [];
@@ -186,7 +243,7 @@ function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
       );
     }
     wheel(-1.12, 2.1, .48); wheel(1.12, 2.1, .48); wheel(-1.12, -2.1, .48); wheel(1.12, -2.1, .48);
-  } else {
+  } else if (kind === 'car') {
     body.push(
       { type: 'rounded', color: paint, x: 0, y: .64, z: 0, w: 1.8, h: .64, d: 3.6 },
       { type: 'rounded', color: paint, x: 0, y: .94, z: 1.12, w: 1.65, h: .25, d: 1.15 },
@@ -213,6 +270,12 @@ function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
       { type: 'box', color: '#f0eee0', x: 0, y: 1.02, z: 1.84, w: .7, h: .16, d: .04 },
     );
     wheel(-.84, 1.13, .35); wheel(.84, 1.13, .35); wheel(-.84, -1.13, .35); wheel(.84, -1.13, .35);
+  } else {
+    indianCarParts(kind, paint, body, wheel);
+    if (kind === 'thar') {
+      wheels.push({ type: 'wheel', color: '#26302f', x: 0, y: .78, z: -d.l * .5 - .12, w: .34, h: .20, d: .34, rx: Math.PI / 2 });
+      rims.push({ type: 'cylinder', color: '#b4b09a', x: 0, y: .78, z: -d.l * .5 - .13, w: .14, h: .22, d: .14, rx: Math.PI / 2 });
+    }
   }
   const glassColors = new Set(['#455955', '#748f85', '#263c40', '#415d5c']);
   const lights = body.filter(p => LIGHT_COLORS.has(p.color));

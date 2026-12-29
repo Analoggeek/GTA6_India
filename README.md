@@ -15,6 +15,7 @@ No external images, fonts, music, or models are used. All city geometry, charact
 
 - `src/game/core.ts` generates rounded boxes, tapered limbs, wheels, smooth spheres, domes, and foliage at runtime.
 - PBR material presets provide roughness/metalness, procedural roughness/normal/displacement maps, clearcoat vehicle paint, and a procedural HDR equirectangular sky for environment reflections without external texture assets.
+- Popular Indian cars—Maruti Suzuki Swift, Baleno and Alto 800, Tata Nexon, Hyundai Creta, Mahindra Thar, Honda City and Toyota Innova Crysta—use original procedural low-poly interpretations in traffic and as parked, drivable vehicles. No copied models, photographs, logos or texture assets are used.
 - A quality-aware planar wet-road reflector adds planar reflections; High desktop quality enables procedural volumetric fog and depth of field.
 - Emissive materials light street bulbs, traffic signals, vehicle lamps, and alternating police light bars; pooled instanced smoke, tracers, and gravity-driven sparks provide procedural effects.
 - Shadow mapping uses PCF soft shadows with quality-aware resolution and a player-following shadow camera; Smooth disables shadows for battery saving.

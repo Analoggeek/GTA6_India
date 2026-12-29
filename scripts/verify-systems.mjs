@@ -35,6 +35,22 @@ await test('All four vehicle definitions reach their different top speeds', asyn
   });
   for (const [kind, expected] of Object.entries({ car: 30, auto: 18, bike: 35, bus: 20 })) assert(Math.abs(speeds[kind] - expected) < .1, `${kind}: ${speeds[kind]}`);
 });
+await test('Popular Indian cars have procedural models in traffic and parked vehicles', async () => {
+  const data = await page.evaluate(async () => {
+    const { INDIAN_CAR_KINDS } = await import('/src/game/indianCars.ts');
+    const { VEHICLES } = await import('/src/game/data.ts');
+    const g = window.bharat;
+    return {
+      models: INDIAN_CAR_KINDS.map(kind => ({ kind, name: VEHICLES[kind].name, vertices: g.traffic.meshes.get(kind)?.geometry.attributes.position.count || 0, lights: g.traffic.lightMeshes.get(kind)?.geometry.attributes.position.count || 0 })),
+      parked: g.actors.vehicles.map(v => v.kind), traffic: g.traffic.cars.map(v => v.kind), meshCount: g.traffic.meshes.size,
+    };
+  });
+  assert.equal(data.models.length, 8); assert.equal(data.meshCount, 12);
+  for (const model of data.models) { assert(model.name.length > 5); assert(model.vertices > 1000, `${model.kind} has no procedural geometry`); assert(model.lights > 0, `${model.kind} has no lights`); }
+  const present = new Set([...data.parked, ...data.traffic]);
+  assert(data.models.every(model => present.has(model.kind)), 'A popular model is missing from traffic or parked vehicles');
+  assert(data.models.find(model => model.kind === 'nexon').lights < 500, 'Nexon paint was classified as an emissive light');
+});
 await test('Handbrake preserves more lateral motion for drifting', async () => {
   const data = await page.evaluate(() => { const g = window.bharat, v = g.actors.vehicles[0]; Object.assign(v, { kind: 'car', x: 0, z: 80, heading: Math.PI, vx: 10, vz: -15, hp: 100 }); g.actors.current = v; g.actors.drive(v, { x: 0, z: 0 }, .2); const grip = Math.abs(v.vx); Object.assign(v, { x: 0, z: 80, vx: 10, vz: -15 }); g.input.held.add('jump'); g.actors.drive(v, { x: 0, z: 0 }, .2); g.input.held.clear(); const drift = Math.abs(v.vx); g.actors.current = null; return { grip, drift }; });
   assert(data.drift > data.grip * 2);
@@ -92,7 +108,7 @@ await test('Emissive materials and particle bursts use pooled animated resources
     const moved = burst.some((p, i) => Math.hypot(p.x - before[i].x, p.y - before[i].y, p.z - before[i].z) > .001);
     return { emissiveMaterials: materials.size, emissiveMeshes, trafficLights: g.traffic.lightMeshes.size, bulbIntensity: g.traffic.lights.bulbs.material.emissiveIntensity, policeMaterials: !!(g.police.flashMaterial && g.police.flashMaterialBlue), burstAlive: burst.filter(p => p.life > 0).length, moved, sparkCapacity: g.effects.sparks.count, smokeCapacity: g.effects.smoke.count, tracerCapacity: g.effects.tracers.count, additive: g.effects.sparks.material.blending === g.T.AdditiveBlending };
   });
-  assert(data.emissiveMaterials > 0 && data.emissiveMeshes > 0); assert.equal(data.trafficLights, 4); assert(data.bulbIntensity > 1); assert(data.policeMaterials); assert(data.burstAlive > 0 && data.moved); assert.equal(data.sparkCapacity, 10); assert.equal(data.smokeCapacity, 30); assert.equal(data.tracerCapacity, 20); assert(data.additive);
+  assert(data.emissiveMaterials > 0 && data.emissiveMeshes > 0); assert(data.trafficLights >= 4); assert(data.bulbIntensity > 1); assert(data.policeMaterials); assert(data.burstAlive > 0 && data.moved); assert.equal(data.sparkCapacity, 10); assert.equal(data.smokeCapacity, 30); assert.equal(data.tracerCapacity, 20); assert(data.additive);
 });
 await test('Advanced PBR, HDRI, reflection and post-processing respect quality', async () => {
   const data = await page.evaluate(() => {
