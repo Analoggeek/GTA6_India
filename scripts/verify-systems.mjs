@@ -79,6 +79,21 @@ await test('Quality modes update soft shadows and adapt to the viewport', async 
 await test('A city generates the same building footprints on every visit', async () => {
   const equal = await page.evaluate(async () => { const { CITIES } = await import('/src/game/data.ts'), g = window.bharat; const original = JSON.stringify(g.world.blocks); g.createCity(CITIES[6]); g.createCity(CITIES[0]); return original === JSON.stringify(g.world.blocks); }); assert(equal);
 });
+await test('Emissive materials and particle bursts use pooled animated resources', async () => {
+  const data = await page.evaluate(() => {
+    const g = window.bharat, materials = new Set(); let emissiveMeshes = 0;
+    g.scene.traverse(o => {
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) if (m?.isMeshStandardMaterial && m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0 && m.emissiveIntensity > 0) { materials.add(m); if (o.isMesh) emissiveMeshes++; }
+    });
+    const start = g.effects.di; g.effects.dust({ x: 0, y: 2, z: 0 }, '#ffd27a');
+    const burst = Array.from({ length: 3 }, (_, n) => g.effects.sparkPool[(start + n) % g.effects.sparkPool.length]);
+    const before = burst.map(p => ({ x: p.x, y: p.y, z: p.z })); burst.forEach(p => { p.fresh = false; }); g.effects.update(.1);
+    const moved = burst.some((p, i) => Math.hypot(p.x - before[i].x, p.y - before[i].y, p.z - before[i].z) > .001);
+    return { emissiveMaterials: materials.size, emissiveMeshes, trafficLights: g.traffic.lightMeshes.size, bulbIntensity: g.traffic.lights.bulbs.material.emissiveIntensity, policeMaterials: !!(g.police.flashMaterial && g.police.flashMaterialBlue), burstAlive: burst.filter(p => p.life > 0).length, moved, sparkCapacity: g.effects.sparks.count, smokeCapacity: g.effects.smoke.count, tracerCapacity: g.effects.tracers.count, additive: g.effects.sparks.material.blending === g.T.AdditiveBlending };
+  });
+  assert(data.emissiveMaterials > 0 && data.emissiveMeshes > 0); assert.equal(data.trafficLights, 4); assert(data.bulbIntensity > 1); assert(data.policeMaterials); assert(data.burstAlive > 0 && data.moved); assert.equal(data.sparkCapacity, 10); assert.equal(data.smokeCapacity, 30); assert.equal(data.tracerCapacity, 20); assert(data.additive);
+});
 await page.close();
 
 await test('Blocked storage, audio, and canvas textures fail safely', async () => {

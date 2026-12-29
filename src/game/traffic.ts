@@ -1,6 +1,6 @@
 import { solve } from './core';
 import { ROAD, VEHICLES, angleLerp, hash, lerp, pickVehicle, seeded } from './data';
-import { trafficGeometry } from './models';
+import { trafficGeometry, trafficLightGeometry } from './models';
 import type { Game } from './game';
 import type { TrafficCar, VehicleKind } from './types';
 
@@ -13,7 +13,7 @@ export class TrafficLights {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.color = new T.Color();
     this.poles = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#4c5d53', { pbr: 'metal' }), 32);
     this.heads = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#3b4943', { pbr: 'metal' }), 32);
-    this.bulbs = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#ffffff', { pbr: 'emissive', emissive: '#7b7459', emissiveIntensity: .28 }), 96);
+    this.bulbs = new T.InstancedMesh(g.kit.geo('box'), g.kit.mc('#ffffff', { pbr: 'emissive', emissive: '#ffffff', emissiveIntensity: 1.4 }), 96);
     for (const m of [this.poles, this.heads, this.bulbs]) { m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; this.root.add(m); }
   }
   state(x: number, z: number, direction: number) {
@@ -31,7 +31,7 @@ export class TrafficLights {
       const state = pt ? this.state(pt.x, pt.z, 0) : '';
       for (let j = 0; j < 3; j++) {
         const names = ['red', 'yellow', 'green']; const colors = ['#df755a', '#e7bc54', '#9cbd71'];
-        d.position.set(pt ? pt.x + 6 : 0, 4.33 - j * .32, pt ? pt.z + 6.2 : 0); d.scale.set(pt ? .24 : 0, .2, .04); d.updateMatrix(); this.bulbs.setMatrixAt(i * 3 + j, d.matrix); this.bulbs.setColorAt(i * 3 + j, this.color.set(state === names[j] ? colors[j] : '#536052'));
+        d.position.set(pt ? pt.x + 6 : 0, 4.33 - j * .32, pt ? pt.z + 6.2 : 0); d.scale.set(pt ? .24 : 0, .2, .04); d.updateMatrix(); this.bulbs.setMatrixAt(i * 3 + j, d.matrix); this.bulbs.setColorAt(i * 3 + j, this.color.set(state === names[j] ? colors[j] : '#536052').convertSRGBToLinear());
       }
     }
     for (const m of [this.poles, this.heads, this.bulbs]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -47,7 +47,7 @@ export class TrafficLights {
 
 // ===== entities/traffic =====
 export class Traffic {
-  g: Game; cars: TrafficCar[] = []; root: any; meshes = new Map<VehicleKind, any>(); dummy: any; rng: () => number;
+  g: Game; cars: TrafficCar[] = []; root: any; meshes = new Map<VehicleKind, any>(); lightMeshes = new Map<VehicleKind, any>(); dummy: any; rng: () => number;
   lights: TrafficLights;
   constructor(g: Game) {
     this.g = g; const T = g.T; this.root = new T.Group(); g.scene.add(this.root); this.dummy = new T.Object3D(); this.rng = seeded(hash(g.city.name + 'traffic'));
@@ -55,6 +55,8 @@ export class Traffic {
     for (const kind of ['car', 'auto', 'bike', 'bus'] as VehicleKind[]) {
       const mesh = new T.InstancedMesh(trafficGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true, pbr: 'paint' }), count);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.root.add(mesh); this.meshes.set(kind, mesh);
+      const lights = new T.InstancedMesh(trafficLightGeometry(g.kit, kind), g.kit.mc('#ffffff', { vertexColors: true, pbr: 'emissive', emissive: '#ffffff', emissiveIntensity: 1.35 }), count);
+      lights.instanceMatrix.setUsage(T.DynamicDrawUsage); lights.frustumCulled = false; this.root.add(lights); this.lightMeshes.set(kind, lights);
     }
     for (let i = 0; i < count; i++) {
       const kind = pickVehicle(this.rng());
@@ -132,8 +134,20 @@ export class Traffic {
   }
   draw() {
     const counts: Record<VehicleKind, number> = { car: 0, auto: 0, bike: 0, bus: 0 }, d = this.dummy;
-    for (const car of this.cars) { d.position.set(car.x, 0, car.z); d.rotation.set(0, car.heading, 0); d.scale.setScalar(1); d.updateMatrix(); this.meshes.get(car.kind).setMatrixAt(counts[car.kind]++, d.matrix); }
-    this.meshes.forEach((mesh, kind) => { mesh.count = counts[kind]; mesh.instanceMatrix.needsUpdate = true; });
+    for (const car of this.cars) {
+      const kind = car.kind, index = counts[kind]++;
+      d.position.set(car.x, 0, car.z); d.rotation.set(0, car.heading, 0); d.scale.setScalar(1); d.updateMatrix();
+      this.meshes.get(kind).setMatrixAt(index, d.matrix); this.lightMeshes.get(kind)?.setMatrixAt(index, d.matrix);
+    }
+    this.meshes.forEach((mesh, kind) => {
+      mesh.count = counts[kind]; mesh.instanceMatrix.needsUpdate = true;
+      const lights = this.lightMeshes.get(kind); if (lights) { lights.count = counts[kind]; lights.instanceMatrix.needsUpdate = true; }
+    });
   }
-  dispose() { this.root.parent?.remove(this.root); this.meshes.forEach(m => { m.dispose?.(); m.geometry.dispose(); }); this.lights.dispose(); }
+  dispose() {
+    this.root.parent?.remove(this.root);
+    this.meshes.forEach(m => { m.dispose?.(); m.geometry.dispose(); });
+    this.lightMeshes.forEach(m => { m.dispose?.(); m.geometry.dispose(); });
+    this.lights.dispose();
+  }
 }

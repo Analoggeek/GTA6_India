@@ -8,13 +8,14 @@ type Unit = Officer & { car: any; officer: any; born: number; target: Point; stu
 
 // ===== entities/police =====
 export class Police {
-  g: Game; units: Unit[] = []; rng: () => number; nextSpawn = 0; roadblockAt = -100; flashMaterial: any; lastBlockPoint: Point | null = null;
+  g: Game; units: Unit[] = []; rng: () => number; nextSpawn = 0; roadblockAt = -100; flashMaterial: any; flashMaterialBlue: any; lastBlockPoint: Point | null = null;
   constructor(g: Game) {
     this.g = g; this.rng = seeded(hash(g.city.name + 'police'));
     for (let i = 0; i < 8; i++) {
       const group = new g.T.Group(), car = makeVehicle(g.kit, 'car', true), officer = makeOfficer(g.kit);
       group.add(car.root, officer); group.visible = false; g.scene.add(group);
-      if (car.lightBar) this.flashMaterial = car.lightBar.material;
+      if (car.lightBar && !this.flashMaterial) this.flashMaterial = car.lightBar.material;
+      if (car.lightBarBlue && !this.flashMaterialBlue) this.flashMaterialBlue = car.lightBarBlue.material;
       this.units.push({ active: false, kind: 'car', group, car: car.root, officer, x: 0, z: 0, heading: 0, hp: 80, speed: 0, fireAt: 0, arrest: 0, down: -1, vx: 0, vz: 0, radius: 1.3, born: 0, target: { x: 0, z: 0 }, stuck: 0 });
     }
   }
@@ -91,7 +92,9 @@ export class Police {
       u.group.position.set(u.x, 0, u.z); u.group.rotation.y = u.heading;
       if (stars === 0) u.group.scale.setScalar(Math.max(0, 1 - (g.time - g.wanted.clearAt) / 3));
     }
-    if (this.flashMaterial) this.flashMaterial.emissiveIntensity = Math.sin(g.time * 16) > 0 ? 1.8 : .1;
+    const flash = Math.sin(g.time * 16) > 0;
+    if (this.flashMaterial) this.flashMaterial.emissiveIntensity = flash ? 1.8 : .1;
+    if (this.flashMaterialBlue) this.flashMaterialBlue.emissiveIntensity = flash ? .1 : 1.8;
     g.audio.updateSiren(g.time, stars > 0 && this.units.some(u => u.active && u.kind !== 'officer' && Math.hypot(u.x - p.x, u.z - p.z) < 60));
   }
   canSee() { const p = this.g.position(); return this.units.some(u => u.active && u.hp > 0 && Math.hypot(u.x - p.x, u.z - p.z) < 45 && this.g.combat.clearLine(u.x, u.z, p.x, p.z)); }
