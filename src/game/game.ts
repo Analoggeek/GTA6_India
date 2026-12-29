@@ -10,12 +10,14 @@ import { Pedestrians } from './peds';
 import { Police } from './police';
 import { Traffic } from './traffic';
 import type { City, GameCallbacks, InputState, Snapshot } from './types';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { RenderPipeline } from './postprocessing';
 import { Wanted } from './wanted';
 
 // ===== main =====
 export class Game {
   T: any; kit: Kit; scene: any; camera: any; renderer: any; sun: any; sky: any; cameraTarget: any; cameraDesired: any; cameraPivot: any; cameraDirection: any; cameraProbe: any; cameraBox: any; cameraHit: any;
-  host: HTMLElement; callbacks: GameCallbacks; city: City; world!: CityWorld; actors!: Actors; traffic!: Traffic; peds!: Pedestrians; police!: Police; combat!: Combat; effects!: Effects; wanted!: Wanted;
+  host: HTMLElement; callbacks: GameCallbacks; city: City; world!: CityWorld; actors!: Actors; traffic!: Traffic; peds!: Pedestrians; police!: Police; combat!: Combat; effects!: Effects; wanted!: Wanted; planarReflection: any; pipeline: any;
   audio = new GameAudio(); events = new Events();
   input: InputState = { keys: new Set(), joystick: { x: 0, z: 0 }, held: new Set(), yaw: .23, dragging: false };
   paused = false; debug = false; time = 0; zoom = 0; cameraManualAt = 0; fps = 60; frameID = 0; lastTime = 0; lastSnapshot = -1; frames = 0; fpsTime = 0; destroyed = false; needsRender = true; booted = false;
@@ -24,7 +26,7 @@ export class Game {
   constructor(T: any, host: HTMLElement, callbacks: GameCallbacks) {
     this.T = T; this.host = host; this.callbacks = callbacks; this.kit = new Kit(T);
     this.city = CITIES.find(c => c.name === readSave('city', 'Mumbai')) || CITIES[0];
-    this.scene = new T.Scene(); this.scene.environment = this.kit.environment; this.scene.background = new T.Color('#cfc9b5'); this.scene.fog = new T.Fog('#d4c7ad', 65, 198);
+    this.scene = new T.Scene(); this.scene.environment = this.kit.environment; this.scene.background = this.kit.environment; this.scene.fog = new T.Fog('#d4c7ad', 65, 198);
     this.camera = new T.PerspectiveCamera(60, 1, .12, 520); this.cameraTarget = new T.Vector3(); this.cameraDesired = new T.Vector3();
     this.cameraPivot = new T.Vector3(); this.cameraDirection = new T.Vector3(); this.cameraProbe = new T.Ray(); this.cameraBox = new T.Box3(); this.cameraHit = new T.Vector3();
     this.renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -32,13 +34,14 @@ export class Game {
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     host.appendChild(this.renderer.domElement); this.renderer.domElement.setAttribute('aria-label', 'Interactive 3D open world. Use WASD to move and drag to look around.');
-    this.lighting(); this.makeSky(); this.createCity(this.city);
+    this.lighting(); this.makeSky(); this.createCity(this.city); this.makePlanarReflection();
+    this.pipeline = new RenderPipeline(this.renderer, this.scene, this.camera, this.host.clientWidth || innerWidth, this.host.clientHeight || innerHeight, [this.planarReflection]);
     this.audio.enabled = readSave('sound', true); this.audio.volume = readSave('volume', .3);
     this.cleanupInput = installInput(this, this.renderer.domElement); this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(host); this.resize(); this.setQuality(readSave('quality', 'balanced'));
     this.boundVisibility = () => { if (document.hidden) { this.input.keys.clear(); this.input.held.clear(); this.callbacks.overlay('pause'); } };
     document.addEventListener('visibilitychange', this.boundVisibility);
     this.notify('The city is yours. Go make a little history.', 'welcome');
-    this.tick(0); this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); this.effects.markRendered(); this.booted = true; this.fpsTime = performance.now(); this.publish();
+    this.tick(0); this.renderFrame(0); this.effects.markRendered(); this.booted = true; this.fpsTime = performance.now(); this.publish();
     this.frameID = requestAnimationFrame(this.frame); window.bharat = this;
   }
   lighting() {
@@ -56,7 +59,26 @@ export class Game {
       uniforms: { topColor: { value: new T.Color('#9fb9c5').convertSRGBToLinear() }, bottomColor: { value: new T.Color('#efd4b3').convertSRGBToLinear() } },
       vertexShader: 'varying vec3 vWorld; void main(){vec4 p=modelMatrix*vec4(position,1.0);vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: 'uniform vec3 topColor;uniform vec3 bottomColor;varying vec3 vWorld;void main(){float h=max(normalize(vWorld-cameraPosition).y,0.0);vec3 c=mix(bottomColor,topColor,smoothstep(0.0,.55,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' }));
-    this.scene.add(this.sky);
+    this.sky.visible = false; this.scene.add(this.sky);
+  }
+  makePlanarReflection() {
+    const T = this.T;
+    const shader = {
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, opacity: { value: .34 } },
+      vertexShader: Reflector.ReflectorShader.vertexShader,
+      fragmentShader: `uniform vec3 color;uniform sampler2D tDiffuse;uniform float opacity;varying vec4 vUv;
+        void main(){vec4 base=texture2DProj(tDiffuse,vUv);vec3 reflected=mix(base.rgb,color,.28);gl_FragColor=vec4(reflected,opacity);}`,
+    };
+    const reflection = new Reflector(new T.PlaneGeometry(8, 12), { clipBias: .003, textureWidth: 512, textureHeight: 512, color: '#607b80', shader });
+    reflection.name = 'planar-road-reflection'; reflection.rotation.x = -Math.PI / 2; reflection.position.set(0, .095, -12);
+    reflection.material.transparent = true; reflection.material.depthWrite = false; reflection.renderOrder = 1;
+    this.scene.add(reflection); this.planarReflection = reflection;
+  }
+  updatePlanarReflection(quality: string) {
+    if (!this.planarReflection) return;
+    this.planarReflection.visible = quality !== 'low';
+    const mobile = innerWidth < 800, size = quality === 'high' ? (mobile ? 512 : 1024) : (mobile ? 256 : 512);
+    this.planarReflection.getRenderTarget().setSize(size, size);
   }
   createCity(city: City) {
     const prior = this.combat ? { hasRifle: this.combat.hasRifle, ammo: this.combat.ammo, weapon: this.combat.weapon } : null;
@@ -80,7 +102,7 @@ export class Game {
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
     if (this.sun && this.shadowQuality) this.configureShadows(this.shadowQuality);
-    this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.needsRender = true;
+    this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.pipeline?.setSize(w, h, this.renderer.getPixelRatio()); this.needsRender = true;
   }
   followCamera(dt: number) {
     const p = this.position(), v = this.actors.current, aiming = this.combat.aiming;
@@ -103,6 +125,10 @@ export class Game {
     this.camera.fov = lerp(this.camera.fov, fov, Math.min(1, dt * 5)); this.camera.updateProjectionMatrix();
     this.sun.position.set(p.x - 35, 65, p.z + 35); this.sun.target.position.set(p.x, 0, p.z); this.sun.target.updateMatrixWorld(); this.sky.position.set(p.x, 0, p.z);
   }
+  renderFrame(dt = 0) {
+    if (this.pipeline?.usesPostProcessing()) this.pipeline.render(dt, this.time, this.camera.position.distanceTo(this.cameraPivot));
+    else this.renderer.render(this.scene, this.camera);
+  }
   frame = (now: number) => {
     if (this.destroyed) return;
     const dt = Math.min(.25, this.lastTime ? (now - this.lastTime) / 1000 : .016); this.lastTime = now;
@@ -110,7 +136,7 @@ export class Game {
       // Small steps keep collisions stable when a phone briefly drops frames.
       let remaining = dt; while (remaining > .0001) { const step = Math.min(1 / 30, remaining); this.tick(step); remaining -= step; }
     }
-    if (!this.paused || this.needsRender) { this.renderer.render(this.scene, this.camera); this.effects.markRendered(); this.needsRender = false; } this.frames++;
+    if (!this.paused || this.needsRender) { this.renderFrame(dt); this.effects.markRendered(); this.needsRender = false; } this.frames++;
     if (now - this.fpsTime > 1000) { this.fps = Math.round(this.frames * 1000 / (now - this.fpsTime)); this.frames = 0; this.fpsTime = now; }
     if (!this.paused && now - this.lastSnapshot > 70) { this.lastSnapshot = now; this.publish(); }
     this.frameID = requestAnimationFrame(this.frame);
@@ -150,11 +176,15 @@ export class Game {
   setQuality(quality: string) {
     this.renderer.setPixelRatio(quality === 'low' ? 1 : Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1.65));
     this.configureShadows(quality);
+    this.updatePlanarReflection(quality);
+    this.pipeline?.setQuality(quality, this.shadowMobile);
     this.resize(); save('quality', quality);
   }
   dispose() {
     this.destroyed = true; cancelAnimationFrame(this.frameID); this.cleanupInput(); this.observer.disconnect(); document.removeEventListener('visibilitychange', this.boundVisibility);
     this.actors.dispose(); this.traffic.dispose(); this.peds.dispose(); this.police.dispose(); this.effects.dispose(); this.world.dispose(); this.audio.dispose();
-    this.sky.geometry.dispose(); this.sky.material.dispose(); this.kit.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); if (window.bharat === this) window.bharat = null;
+    this.sky.geometry.dispose(); this.sky.material.dispose();
+    this.planarReflection?.parent?.remove(this.planarReflection); this.planarReflection?.geometry.dispose(); this.planarReflection?.material.dispose(); this.planarReflection?.getRenderTarget().dispose();
+    this.pipeline?.dispose(); this.kit.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); if (window.bharat === this) window.bharat = null;
   }
 }

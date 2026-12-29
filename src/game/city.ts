@@ -130,7 +130,7 @@ export class CityWorld {
   }
   ground() {
     const b = this.batch;
-    b.add('box:ground', '#c2b69a', 0, -.28, 0, 800, .5, 800);
+    b.add('box:terrain', '#c2b69a', 0, -.28, 0, 800, .5, 800);
     b.add('box:ground', '#718587', -272, -.15, 0, 200, .18, 700);
     b.add('box:ground', '#d1bd91', -163, -.03, 0, 20, .12, 350);
     for (let n = -4; n <= 4; n++) {

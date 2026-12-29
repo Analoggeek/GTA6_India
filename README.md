@@ -14,7 +14,8 @@ No external images, fonts, music, or models are used. All city geometry, charact
 ## Procedural modelling
 
 - `src/game/core.ts` generates rounded boxes, tapered limbs, wheels, smooth spheres, domes, and foliage at runtime.
-- PBR material presets provide roughness/metalness, procedural roughness/normal maps, and generated environment reflections without external texture assets.
+- PBR material presets provide roughness/metalness, procedural roughness/normal/displacement maps, clearcoat vehicle paint, and a procedural HDR equirectangular sky for environment reflections without external texture assets.
+- A quality-aware planar wet-road reflector adds planar reflections; High desktop quality enables procedural volumetric fog and depth of field.
 - Emissive materials light street bulbs, traffic signals, vehicle lamps, and alternating police light bars; pooled instanced smoke, tracers, and gravity-driven sparks provide procedural effects.
 - Shadow mapping uses PCF soft shadows with quality-aware resolution and a player-following shadow camera; Smooth disables shadows for battery saving.
 - `src/game/models.ts` builds an articulated player, police officer, and detailed car, auto-rickshaw, bike, and bus models. Static parts are merged into vertex-coloured geometry to keep draw calls controlled.
@@ -41,7 +42,7 @@ No external images, fonts, music, or models are used. All city geometry, charact
 
 `node scripts/verify.mjs` runs browser gameplay, menu, camera, and mobile-pointer checks. `node scripts/verify-systems.mjs` checks vehicle balance, traffic lights, combat occlusion, wanted rules, deterministic generation, and blocked browser APIs. Screenshots and reports are saved in `artifacts/`.
 
-Mobile layouts and simultaneous touch pointers are tested in Chromium emulation. Actual Android/iPhone Safari frame rate, device audio, vibration, and safe-area rendering still require physical-device testing. The Smooth graphics option reduces rendering resolution and disables shadows.
+Mobile layouts and simultaneous touch pointers are tested in Chromium emulation. Actual Android/iPhone Safari frame rate, device audio, vibration, and safe-area rendering still require physical-device testing. The Smooth graphics option reduces rendering resolution and disables shadows and planar reflections; volumetric fog and depth of field are reserved for High desktop quality.
 
 ## Five-Point Phone Checklist
 
