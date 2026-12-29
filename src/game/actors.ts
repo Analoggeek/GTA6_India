@@ -67,9 +67,12 @@ export class Actors {
       const swing = p.grounded ? Math.sin(p.step) * mag * .58 : -.35;
       this.model.leftLeg.rotation.x = swing; this.model.rightLeg.rotation.x = -swing;
       this.model.body.position.y = p.grounded ? Math.abs(Math.sin(p.step)) * mag * .035 : 0;
-      this.model.gun.visible = !!g.combat && g.combat.weapon !== 'melee';
-      this.model.rifle.visible = g.combat?.weapon === 'rifle';
-      this.model.arm.rotation.x = g.combat?.aiming || (g.time - (g.combat?.lastShot || -10) < .22) ? -1.35 : 0;
+      const weapon = g.combat?.weapon;
+      this.model.gun.visible = !!g.combat && weapon === 'pistol';
+      this.model.rifle.visible = weapon === 'rifle';
+      const aiming = g.combat?.aiming || (g.time - (g.combat?.lastShot || -10) < .22);
+      this.model.arm.rotation.x = aiming ? -1.35 : swing * .35;
+      this.model.leftArm.rotation.x = aiming ? -.25 : -swing * .35;
     }
     for (const v of this.vehicles) {
       if (!v.active) continue;
@@ -87,7 +90,7 @@ export class Actors {
     }
     if (this.current) {
       const v = this.current; p.x = v.x; p.z = v.z; p.heading = v.heading;
-      if (v.kind === 'bike') { this.model.gun.visible = false; this.model.root.position.set(v.x, .45, v.z); this.model.root.rotation.set(0, v.heading, v.body.rotation.z); this.model.leftLeg.rotation.x = -.8; this.model.rightLeg.rotation.x = -.8; }
+      if (v.kind === 'bike') { this.model.gun.visible = false; this.model.rifle.visible = false; this.model.root.position.set(v.x, .45, v.z); this.model.root.rotation.set(0, v.heading, v.body.rotation.z); this.model.leftLeg.rotation.x = -.8; this.model.rightLeg.rotation.x = -.8; }
     } else { this.model.root.position.set(p.x, p.y, p.z); this.model.root.rotation.set(0, p.heading, 0); }
   }
   drive(v: Vehicle, axes: Point, dt: number) {
@@ -164,5 +167,10 @@ export class Actors {
   }
   place(v: Vehicle) { v.group.position.set(v.x, 0, v.z); v.group.rotation.y = v.heading; }
   respawn(point: Point) { if (this.current) { this.current.vx = 0; this.current.vz = 0; this.current = null; } Object.assign(this.player, { x: point.x, z: point.z, y: 0, vy: 0, vx: 0, vz: 0, heading: Math.PI }); this.model.root.visible = true; }
-  dispose() { this.model.root.parent?.remove(this.model.root); this.vehicles.forEach(v => { v.group.parent?.remove(v.group); v.wheels.forEach(w => w.geometry.dispose()); }); }
+  dispose() {
+    const shared = new Set(this.g.kit.geometries.values());
+    const disposeModel = (root: any) => root.traverse((o: any) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
+    this.model.root.parent?.remove(this.model.root); disposeModel(this.model.root);
+    this.vehicles.forEach(v => { v.group.parent?.remove(v.group); disposeModel(v.group); });
+  }
 }

@@ -15,6 +15,49 @@ export function loadThree(): Promise<any> {
 }
 
 // ===== core/engine =====
+// Every shape is generated in code. Keeping the factory here makes the game
+// independent of downloaded models and gives all systems the same low-poly kit.
+function roundedBox(T: any) {
+  const geometry = new T.BoxGeometry(1, 1, 1, 3, 3, 3);
+  const position = geometry.attributes.position;
+  const radius = .16, inner = .5 - radius;
+  const point = new T.Vector3(), clamped = new T.Vector3(), delta = new T.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    clamped.set(
+      Math.max(-inner, Math.min(inner, point.x)),
+      Math.max(-inner, Math.min(inner, point.y)),
+      Math.max(-inner, Math.min(inner, point.z)),
+    );
+    delta.copy(point).sub(clamped);
+    if (delta.lengthSq() > .000001) {
+      delta.normalize().multiplyScalar(radius);
+      point.copy(clamped).add(delta);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function proceduralGeometry(T: any, type: string) {
+  switch (type) {
+    case 'rounded': return roundedBox(T);
+    case 'tapered': return new T.CylinderGeometry(.62, 1, 1, 10, 1);
+    case 'cylinder': return new T.CylinderGeometry(1, 1, 1, 12, 1);
+    case 'wheel': return new T.CylinderGeometry(1, 1, 1, 16, 1);
+    case 'sphere': return new T.IcosahedronGeometry(1, 1);
+    case 'smoothSphere': return new T.IcosahedronGeometry(1, 2);
+    case 'cone': return new T.ConeGeometry(1, 1, 8);
+    case 'dome': return new T.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    case 'torus': return new T.TorusGeometry(.78, .22, 6, 16);
+    case 'leaf': return new T.ConeGeometry(.65, 3, 4).rotateX(Math.PI / 2);
+    default: return new T.BoxGeometry(1, 1, 1);
+  }
+}
+
 export class Kit {
   T: any; materials = new Map<string, any>(); geometries = new Map<string, any>();
   constructor(T: any) { this.T = T; }
@@ -24,11 +67,7 @@ export class Kit {
     return this.materials.get(key);
   }
   geo(type: string) {
-    if (!this.geometries.has(type)) {
-      const T = this.T;
-      const g = type === 'cylinder' ? new T.CylinderGeometry(1, 1, 1, 8) : type === 'sphere' ? new T.IcosahedronGeometry(1, 1) : type === 'cone' ? new T.ConeGeometry(1, 1, 6) : type === 'leaf' ? new T.ConeGeometry(.65, 3, 3).rotateX(Math.PI / 2) : new T.BoxGeometry(1, 1, 1);
-      this.geometries.set(type, g);
-    }
+    if (!this.geometries.has(type)) this.geometries.set(type, proceduralGeometry(this.T, type));
     return this.geometries.get(type);
   }
   mk(parent: any, color: string, x: number, y: number, z: number, w: number, h: number, d: number, type = 'box', extra: Record<string, any> = {}) {
