@@ -15,6 +15,7 @@ No external images, fonts, music, or models are used. All city geometry, charact
 
 - `src/game/core.ts` generates rounded boxes, tapered limbs, wheels, smooth spheres, domes, and foliage at runtime.
 - PBR material presets provide roughness/metalness, procedural roughness/normal maps, and generated environment reflections without external texture assets.
+- Emissive materials light street bulbs, traffic signals, vehicle lamps, and alternating police light bars; pooled instanced smoke, tracers, and gravity-driven sparks provide procedural effects.
 - Shadow mapping uses PCF soft shadows with quality-aware resolution and a player-following shadow camera; Smooth disables shadows for battery saving.
 - `src/game/models.ts` builds an articulated player, police officer, and detailed car, auto-rickshaw, bike, and bus models. Static parts are merged into vertex-coloured geometry to keep draw calls controlled.
 - `src/game/peds.ts` uses instanced procedural bodies, heads, arms, hair, legs, and shoes.

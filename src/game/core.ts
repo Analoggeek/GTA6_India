@@ -124,10 +124,26 @@ export class Kit {
       const preset = PBR_PRESETS[pbr] || PBR_PRESETS.matte;
       const { maps: useMaps, ...values } = preset;
       const maps = useMaps ? { roughnessMap: this.texture('roughness'), normalMap: this.texture('normal') } : {};
-      this.materials.set(key, new this.T.MeshStandardMaterial({
+      const material = new this.T.MeshStandardMaterial({
         color: new this.T.Color(color).convertSRGBToLinear(), flatShading: true, envMap: this.environment,
         ...values, ...maps, ...options,
-      }));
+      });
+      if (pbr === 'emissive') {
+        material.emissive = new this.T.Color(options.emissive || color).convertSRGBToLinear();
+        material.emissiveIntensity = options.emissiveIntensity ?? 1;
+        // Instance/vertex colours tint both the surface and its emissive light.
+        // The guard keeps ordinary, non-coloured emissive materials valid too.
+        material.onBeforeCompile = (shader: { fragmentShader: string }) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            #if defined( USE_COLOR_ALPHA )
+              totalEmissiveRadiance *= vColor.rgb;
+            #elif defined( USE_COLOR )
+              totalEmissiveRadiance *= vColor;
+            #endif`);
+        };
+        material.customProgramCacheKey = () => 'kit-emissive-v1';
+      }
+      this.materials.set(key, material);
     }
     return this.materials.get(key);
   }
@@ -159,16 +175,18 @@ export class Batcher {
       const chunks = new Map<string, Instance[]>();
       items.forEach(o => { const key = type.includes('ground') || type.includes('skyline') ? 'global' : `${Math.floor(o.x / 36)},${Math.floor(o.z / 36)}`; if (!chunks.has(key)) chunks.set(key, []); chunks.get(key)!.push(o); });
       chunks.forEach((chunk, key) => {
-        const geometry = this.kit.geo(type.split(':')[0]);
-        const pbr = type.includes('ground') ? 'ground' : type === 'leaf' || type === 'sphere' ? 'foliage' : 'concrete';
-        const mesh = new T.InstancedMesh(geometry, this.kit.mc('#ffffff', { pbr }), chunk.length);
+        const emissive = type.startsWith('emissive:');
+        const geometry = this.kit.geo(emissive ? type.slice('emissive:'.length) : type.split(':')[0]);
+        const pbr = emissive ? 'emissive' : type.includes('ground') ? 'ground' : type === 'leaf' || type === 'sphere' ? 'foliage' : 'concrete';
+        const material = emissive ? this.kit.mc('#ffffff', { pbr, emissive: '#ffffff', emissiveIntensity: 1.15 }) : this.kit.mc('#ffffff', { pbr });
+        const mesh = new T.InstancedMesh(geometry, material, chunk.length);
         chunk.forEach((o, i) => {
           dummy.position.set(o.x, o.y, o.z); dummy.scale.set(o.w, o.h, o.d); dummy.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); dummy.updateMatrix();
           mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color.set(o.color).convertSRGBToLinear());
         });
         mesh.userData.chunk = key === 'global' ? null : key.split(',').map(Number);
         mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = !type.includes('ground') && !type.includes('skyline'); mesh.receiveShadow = true; mesh.frustumCulled = false;
+        mesh.castShadow = !emissive && !type.includes('ground') && !type.includes('skyline'); mesh.receiveShadow = !emissive; mesh.frustumCulled = false;
         this.parent.add(mesh); this.meshes.push(mesh);
       });
     });

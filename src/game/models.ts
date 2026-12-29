@@ -7,10 +7,13 @@ export type ModelPart = {
   w: number; h: number; d: number; rx?: number; ry?: number; rz?: number;
 };
 
-type VehicleParts = { body: ModelPart[]; wheels: ModelPart[]; rims: ModelPart[]; glass: ModelPart[] };
+type VehicleParts = { body: ModelPart[]; wheels: ModelPart[]; rims: ModelPart[]; glass: ModelPart[]; lights: ModelPart[] };
+
+const LIGHT_COLORS = new Set(['#e0d3a9', '#b94f3f', '#f1d58a', '#913c2e', '#e7d8a9', '#a83e35', '#f1dfa4']);
 
 function meshFromParts(kit: Kit, parent: any, parts: ModelPart[], name: string, pbr = 'character') {
-  const mesh = new kit.T.Mesh(mergedGeometry(kit, parts), kit.mc('#ffffff', { vertexColors: true, pbr }));
+  const options = pbr === 'emissive' ? { vertexColors: true, pbr, emissive: '#ffffff', emissiveIntensity: 1.35 } : { vertexColors: true, pbr };
+  const mesh = new kit.T.Mesh(mergedGeometry(kit, parts), kit.mc('#ffffff', options));
   mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 
@@ -212,7 +215,11 @@ function vehicleParts(kind: VehicleKind, police = false): VehicleParts {
     wheel(-.84, 1.13, .35); wheel(.84, 1.13, .35); wheel(-.84, -1.13, .35); wheel(.84, -1.13, .35);
   }
   const glassColors = new Set(['#455955', '#748f85', '#263c40', '#415d5c']);
-  return { body: body.filter(p => !glassColors.has(p.color)), wheels, rims, glass: body.filter(p => glassColors.has(p.color)) };
+  const lights = body.filter(p => LIGHT_COLORS.has(p.color));
+  return {
+    body: body.filter(p => !glassColors.has(p.color) && !LIGHT_COLORS.has(p.color)),
+    wheels, rims, glass: body.filter(p => glassColors.has(p.color)), lights,
+  };
 }
 
 // ===== entities/vehicle =====
@@ -220,6 +227,10 @@ export function makeVehicle(kit: Kit, kind: VehicleKind, police = false) {
   const T = kit.T, root = new T.Group(), body = new T.Group(); root.add(body);
   const parts = vehicleParts(kind, police);
   meshFromParts(kit, body, parts.body, `procedural-${kind}-body`, kind === 'bike' ? 'metal' : 'paint');
+  if (parts.lights.length) {
+    const lights = meshFromParts(kit, body, parts.lights, `procedural-${kind}-lights`, 'emissive');
+    lights.castShadow = false; lights.receiveShadow = false;
+  }
   if (parts.glass.length) meshFromParts(kit, body, parts.glass, `procedural-${kind}-glass`, 'glass');
   const wheelMesh = meshFromParts(kit, body, parts.wheels, `procedural-${kind}-wheels`, 'rubber');
   const rimMesh = meshFromParts(kit, body, parts.rims, `procedural-${kind}-rims`, 'metal');
@@ -235,6 +246,10 @@ export function makeVehicle(kit: Kit, kind: VehicleKind, police = false) {
 export function trafficGeometry(kit: Kit, kind: VehicleKind) {
   const parts = vehicleParts(kind);
   return mergedGeometry(kit, [...parts.body, ...parts.glass, ...parts.wheels, ...parts.rims]);
+}
+
+export function trafficLightGeometry(kit: Kit, kind: VehicleKind) {
+  return mergedGeometry(kit, vehicleParts(kind).lights);
 }
 
 export function makeOfficer(kit: Kit) {

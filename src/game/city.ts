@@ -98,7 +98,7 @@ export class CityWorld {
   decorateStreets() {
     for (let n = -3; n <= 3; n++) for (const side of [-1, 1]) {
       const x = side * 7.3, z = n * ROAD + 12;
-      this.batch.add('sphere', '#f0d89b', x - side * 1.2, 5.86, z, .28, .18, .28);
+      this.batch.add('emissive:sphere', '#f0d89b', x - side * 1.2, 5.86, z, .28, .18, .28);
       if (n % 2 === 0) {
         const bx = x + side * .9, bz = z - 3;
         this.box('#806744', bx, .55, bz, 1.8, .16, .65);
@@ -106,7 +106,7 @@ export class CityWorld {
         for (const dx of [-.7, .7]) this.box('#4b5750', bx + dx, .3, bz, .12, .5, .5);
       }
       this.batch.add('cylinder', '#6c756b', side * 5.8, .45, z + 5, .12, .9, .12);
-      this.batch.add('sphere', '#d4c58e', side * 5.8, .92, z + 5, .14, .14, .14);
+      this.batch.add('emissive:sphere', '#d4c58e', side * 5.8, .92, z + 5, .14, .14, .14);
     }
     for (let n = -2; n <= 2; n++) {
       const x = n % 2 === 0 ? -9.5 : 9.5, z = n * ROAD - 8;
