@@ -59,6 +59,23 @@ await test('Ray hit returns the nearest building before a character behind it', 
   const data = await page.evaluate(() => { const g = window.bharat; g.police.clear(); [...g.traffic.cars, ...g.actors.vehicles].forEach(o => { o.x = 90; o.z = 90; }); g.peds.people.forEach(p => { p.x = 90; p.z = 90; }); Object.assign(g.peds.people[0], { x: 20, z: 18, down: -1 }); const hit = g.combat.rayHit(new g.T.Vector3(0, 1.4, 18), new g.T.Vector3(1, 0, 0), 60); return hit && { type: hit.type, dist: hit.dist }; });
   assert.equal(data.type, 'building'); assert(data.dist < 10);
 });
+await test('Quality modes update soft shadows and adapt to the viewport', async () => {
+  const applyQuality = quality => page.evaluate(q => {
+    const g = window.bharat; g.setQuality(q); g.renderer.render(g.scene, g.camera);
+    return { quality: g.shadowQuality, mobile: g.shadowMobile, enabled: g.renderer.shadowMap.enabled, cast: g.sun.castShadow, size: g.sun.shadow.mapSize.x, extent: g.sun.shadow.camera.right, projection: g.sun.shadow.camera.projectionMatrix.elements[0], max: g.renderer.capabilities.maxTextureSize, mapped: !!g.sun.shadow.map };
+  }, quality);
+  try {
+    let state = await applyQuality('high');
+    assert(state.enabled && state.cast && state.mapped); assert.equal(state.size, Math.min(4096, state.max)); assert.equal(state.extent, 42); assert(Math.abs(state.projection - 1 / 42) < 1e-6);
+    state = await applyQuality('low'); assert(!state.enabled && !state.cast && !state.mapped);
+    state = await applyQuality('balanced'); assert(state.enabled && state.cast && state.mapped); assert.equal(state.size, Math.min(2048, state.max)); assert.equal(state.extent, 55);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForFunction(() => window.bharat.shadowMobile);
+    state = await applyQuality('balanced'); assert.equal(state.size, Math.min(1024, state.max));
+    state = await applyQuality('high'); assert.equal(state.size, Math.min(2048, state.max));
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForFunction(() => !window.bharat.shadowMobile); await applyQuality('balanced');
+  }
+});
 await test('A city generates the same building footprints on every visit', async () => {
   const equal = await page.evaluate(async () => { const { CITIES } = await import('/src/game/data.ts'), g = window.bharat; const original = JSON.stringify(g.world.blocks); g.createCity(CITIES[6]); g.createCity(CITIES[0]); return original === JSON.stringify(g.world.blocks); }); assert(equal);
 });
