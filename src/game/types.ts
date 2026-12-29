@@ -1,0 +1,14 @@
+export type City = { name: string; state: string; lat: number; lon: number; tier: 'metro' | 'big' | 'small'; district: string; color: string; tagline: string };
+export type Point = { x: number; z: number };
+export type Block = { x: number; z: number; w: number; d: number; h: number; minY?: number };
+export type VehicleKind = 'car' | 'auto' | 'bike' | 'bus';
+export type WeaponKind = 'pistol' | 'rifle' | 'melee';
+export type Overlay = 'map' | 'pause' | 'help' | 'settings' | null;
+export type Vehicle = { kind: VehicleKind; group: any; body: any; x: number; z: number; heading: number; vx: number; vz: number; hp: number; radius: number; speed: number; active: boolean; wheels: any[]; seed: number; damagedAt: number; destroyedAt: number };
+export type Ped = { x: number; z: number; heading: number; targetX: number; targetZ: number; hp: number; panic: number; down: number; idle: number; color: number; phase: number; dead: boolean; schedule: number; homeX?: number; homeZ?: number };
+export type TrafficCar = { kind: VehicleKind; x: number; z: number; heading: number; direction: number; speed: number; maxSpeed: number; hp: number; lane: number; target: Point; from: Point; turn: number; wait: number; vx: number; vz: number; hitAt: number; deadAt: number; radius: number };
+export type Officer = { active: boolean; kind: 'car' | 'officer' | 'roadblock'; group: any; x: number; z: number; heading: number; hp: number; speed: number; fireAt: number; arrest: number; down: number; vx: number; vz: number; radius: number };
+export type Snapshot = { ready: boolean; city: City; district: string; health: number; armour: number; weapon: WeaponKind; magazine: number; reserve: number; reloading: boolean; hasRifle: boolean; vehicle: VehicleKind | null; vehicleHP: number; speed: number; stars: number; heat: number; escaping: boolean; message: string; messageKind: string; hitMarker: number; damageFlash: number; death: number; dead: boolean; fps: number; calls: number; debug: boolean; invincible: boolean; traffic: number; peds: number; police: number; nearest: string; aim: boolean; clock: string; audio: boolean; paused: boolean; bearing: number };
+export type HeldAction = 'fire' | 'aim' | 'sprint' | 'jump';
+export type GameCallbacks = { update: (snapshot: Snapshot) => void; overlay: (overlay: Overlay) => void };
+export type InputState = { keys: Set<string>; joystick: Point; held: Set<string>; yaw: number; dragging: boolean };
